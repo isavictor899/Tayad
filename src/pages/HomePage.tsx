@@ -8,7 +8,7 @@ import type { ClassRow } from '../lib/notify';
 import { DAY_NAMES } from '../lib/timetable';
 import { ContinueRow } from '../components/Files';
 import { Bar, Icon } from '../components/ui';
-import { ScanBanner } from './HomePageScanBanner';
+import './HomePage.css';
 
 export function HomePage() {
   const lib = useLibrary();
@@ -103,7 +103,7 @@ export function HomePage() {
           </section>
 
           <section className="td-balance">
-            <div className="td-balance-heading"><span><small>Reading balance · 28 days</small><strong>Keep every rotation moving</strong></span><Icon name="spark" size={19} /></div>
+            <div className="td-balance-heading"><span><small>Reading balance · 28 days</small><strong>Keep every rotation moving</strong></span><Icon name="edit" size={19} /></div>
             {bal && bal.total > 0 ? <div className="td-balance-rows">{bal.perRotation.filter((r) => (MAIN as readonly string[]).includes(r.id) || r.seconds > 0).map((r) => {
               const max = Math.max(...bal.perRotation.map((x) => x.seconds), 1);
               const time = r.seconds >= 3600 ? (r.seconds / 3600).toFixed(1) + ' h' : r.seconds > 0 && r.seconds < 60 ? '<1 min' : Math.round(r.seconds / 60) + ' min';
@@ -116,4 +116,15 @@ export function HomePage() {
       <footer className="td-footer"><span>Made for the long road to becoming a doctor.</span><span>Your files stay on your device.</span></footer>
     </div>
   );
+}
+
+export function ScanBanner() {
+  const { scanning } = useLibrary();
+  if (!scanning) return null;
+  const text = scanning.phase === 'listing' ? 'Looking through ' + (scanning.folder ?? 'your folders') + '… ' + scanning.done + ' files'
+    : scanning.phase === 'reading' ? 'Recognising files… ' + scanning.done + ' of ' + scanning.total
+    : scanning.phase === 'sorting' ? 'Sorting new files… ' + scanning.done + ' of ' + scanning.total
+    : scanning.phase === 'saving' ? 'Saving…'
+    : scanning.phase === 'deep' ? 'Reading first pages of unclear files… ' + scanning.done + ' of ' + scanning.total : 'Done';
+  return <div className="card banner"><span className="spinner" /><span className="small">{text}</span>{scanning.total > 0 && <Bar value={scanning.done} max={scanning.total} />}</div>;
 }
