@@ -1,0 +1,1226 @@
+[
+ {
+  "id": "imed-clerkship-the-medical-long-case",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "The medical long case",
+  "kind": "clerkship",
+  "position": 1
+ },
+ {
+  "id": "imed-clerkship-presenting-a-case-to-the-examiner",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "Presenting a case to the examiner",
+  "kind": "clerkship",
+  "position": 2
+ },
+ {
+  "id": "imed-clerkship-cardiovascular-examination",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "Cardiovascular examination",
+  "kind": "clerkship",
+  "position": 3
+ },
+ {
+  "id": "imed-clerkship-respiratory-examination",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "Respiratory examination",
+  "kind": "clerkship",
+  "position": 4
+ },
+ {
+  "id": "imed-clerkship-abdominal-examination",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "Abdominal examination",
+  "kind": "clerkship",
+  "position": 5
+ },
+ {
+  "id": "imed-clerkship-neurological-examination",
+  "rotation": "imed",
+  "area": "Clerkship",
+  "name": "Neurological examination",
+  "kind": "clerkship",
+  "position": 6
+ },
+ {
+  "id": "imed-cardiovascular-heart-failure",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Heart failure",
+  "kind": "topic",
+  "position": 7
+ },
+ {
+  "id": "imed-cardiovascular-hypertension",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Hypertension",
+  "kind": "topic",
+  "position": 8
+ },
+ {
+  "id": "imed-cardiovascular-ischaemic-heart-disease-and-acs",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Ischaemic heart disease and ACS",
+  "kind": "topic",
+  "position": 9
+ },
+ {
+  "id": "imed-cardiovascular-rheumatic-heart-disease-and-valve-disease",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Rheumatic heart disease and valve disease",
+  "kind": "topic",
+  "position": 10
+ },
+ {
+  "id": "imed-cardiovascular-infective-endocarditis",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Infective endocarditis",
+  "kind": "topic",
+  "position": 11
+ },
+ {
+  "id": "imed-cardiovascular-arrhythmias-and-ecg-interpretation",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Arrhythmias and ECG interpretation",
+  "kind": "topic",
+  "position": 12
+ },
+ {
+  "id": "imed-cardiovascular-pericardial-disease",
+  "rotation": "imed",
+  "area": "Cardiovascular",
+  "name": "Pericardial disease",
+  "kind": "topic",
+  "position": 13
+ },
+ {
+  "id": "imed-respiratory-pneumonia",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "Pneumonia",
+  "kind": "topic",
+  "position": 14
+ },
+ {
+  "id": "imed-respiratory-tuberculosis",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "Tuberculosis",
+  "kind": "topic",
+  "position": 15
+ },
+ {
+  "id": "imed-respiratory-asthma",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "Asthma",
+  "kind": "topic",
+  "position": 16
+ },
+ {
+  "id": "imed-respiratory-copd",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "COPD",
+  "kind": "topic",
+  "position": 17
+ },
+ {
+  "id": "imed-respiratory-pleural-effusion-and-empyema",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "Pleural effusion and empyema",
+  "kind": "topic",
+  "position": 18
+ },
+ {
+  "id": "imed-respiratory-bronchiectasis-and-lung-abscess",
+  "rotation": "imed",
+  "area": "Respiratory",
+  "name": "Bronchiectasis and lung abscess",
+  "kind": "topic",
+  "position": 19
+ },
+ {
+  "id": "imed-infectious-disease-hiv-and-opportunistic-infections",
+  "rotation": "imed",
+  "area": "Infectious disease",
+  "name": "HIV and opportunistic infections",
+  "kind": "topic",
+  "position": 20
+ },
+ {
+  "id": "imed-infectious-disease-malaria",
+  "rotation": "imed",
+  "area": "Infectious disease",
+  "name": "Malaria",
+  "kind": "topic",
+  "position": 21
+ },
+ {
+  "id": "imed-infectious-disease-meningitis",
+  "rotation": "imed",
+  "area": "Infectious disease",
+  "name": "Meningitis",
+  "kind": "topic",
+  "position": 22
+ },
+ {
+  "id": "imed-infectious-disease-sepsis-and-septic-shock",
+  "rotation": "imed",
+  "area": "Infectious disease",
+  "name": "Sepsis and septic shock",
+  "kind": "topic",
+  "position": 23
+ },
+ {
+  "id": "imed-infectious-disease-typhoid-and-brucellosis",
+  "rotation": "imed",
+  "area": "Infectious disease",
+  "name": "Typhoid and brucellosis",
+  "kind": "topic",
+  "position": 24
+ },
+ {
+  "id": "imed-gastrointestinal-and-liver-peptic-ulcer-disease-and-upper-gi-bleeding",
+  "rotation": "imed",
+  "area": "Gastrointestinal and liver",
+  "name": "Peptic ulcer disease and upper GI bleeding",
+  "kind": "topic",
+  "position": 25
+ },
+ {
+  "id": "imed-gastrointestinal-and-liver-chronic-liver-disease-and-portal-hypertension",
+  "rotation": "imed",
+  "area": "Gastrointestinal and liver",
+  "name": "Chronic liver disease and portal hypertension",
+  "kind": "topic",
+  "position": 26
+ },
+ {
+  "id": "imed-gastrointestinal-and-liver-viral-hepatitis",
+  "rotation": "imed",
+  "area": "Gastrointestinal and liver",
+  "name": "Viral hepatitis",
+  "kind": "topic",
+  "position": 27
+ },
+ {
+  "id": "imed-gastrointestinal-and-liver-diarrhoeal-diseases",
+  "rotation": "imed",
+  "area": "Gastrointestinal and liver",
+  "name": "Diarrhoeal diseases",
+  "kind": "topic",
+  "position": 28
+ },
+ {
+  "id": "imed-gastrointestinal-and-liver-ascites-and-hepatocellular-carcinoma",
+  "rotation": "imed",
+  "area": "Gastrointestinal and liver",
+  "name": "Ascites and hepatocellular carcinoma",
+  "kind": "topic",
+  "position": 29
+ },
+ {
+  "id": "imed-renal-acute-kidney-injury",
+  "rotation": "imed",
+  "area": "Renal",
+  "name": "Acute kidney injury",
+  "kind": "topic",
+  "position": 30
+ },
+ {
+  "id": "imed-renal-chronic-kidney-disease",
+  "rotation": "imed",
+  "area": "Renal",
+  "name": "Chronic kidney disease",
+  "kind": "topic",
+  "position": 31
+ },
+ {
+  "id": "imed-renal-nephrotic-and-nephritic-syndromes",
+  "rotation": "imed",
+  "area": "Renal",
+  "name": "Nephrotic and nephritic syndromes",
+  "kind": "topic",
+  "position": 32
+ },
+ {
+  "id": "imed-renal-urinary-tract-infection-and-pyelonephritis",
+  "rotation": "imed",
+  "area": "Renal",
+  "name": "Urinary tract infection and pyelonephritis",
+  "kind": "topic",
+  "position": 33
+ },
+ {
+  "id": "imed-endocrine-diabetes-mellitus",
+  "rotation": "imed",
+  "area": "Endocrine",
+  "name": "Diabetes mellitus",
+  "kind": "topic",
+  "position": 34
+ },
+ {
+  "id": "imed-endocrine-dka-and-hhs",
+  "rotation": "imed",
+  "area": "Endocrine",
+  "name": "DKA and HHS",
+  "kind": "topic",
+  "position": 35
+ },
+ {
+  "id": "imed-endocrine-thyroid-disease",
+  "rotation": "imed",
+  "area": "Endocrine",
+  "name": "Thyroid disease",
+  "kind": "topic",
+  "position": 36
+ },
+ {
+  "id": "imed-endocrine-adrenal-disorders",
+  "rotation": "imed",
+  "area": "Endocrine",
+  "name": "Adrenal disorders",
+  "kind": "topic",
+  "position": 37
+ },
+ {
+  "id": "imed-neurology-stroke",
+  "rotation": "imed",
+  "area": "Neurology",
+  "name": "Stroke",
+  "kind": "topic",
+  "position": 38
+ },
+ {
+  "id": "imed-neurology-seizures-and-epilepsy",
+  "rotation": "imed",
+  "area": "Neurology",
+  "name": "Seizures and epilepsy",
+  "kind": "topic",
+  "position": 39
+ },
+ {
+  "id": "imed-neurology-altered-consciousness-and-coma",
+  "rotation": "imed",
+  "area": "Neurology",
+  "name": "Altered consciousness and coma",
+  "kind": "topic",
+  "position": 40
+ },
+ {
+  "id": "imed-neurology-peripheral-neuropathy",
+  "rotation": "imed",
+  "area": "Neurology",
+  "name": "Peripheral neuropathy",
+  "kind": "topic",
+  "position": 41
+ },
+ {
+  "id": "imed-haematology-anaemia",
+  "rotation": "imed",
+  "area": "Haematology",
+  "name": "Anaemia",
+  "kind": "topic",
+  "position": 42
+ },
+ {
+  "id": "imed-haematology-sickle-cell-disease",
+  "rotation": "imed",
+  "area": "Haematology",
+  "name": "Sickle cell disease",
+  "kind": "topic",
+  "position": 43
+ },
+ {
+  "id": "imed-haematology-bleeding-and-clotting-disorders",
+  "rotation": "imed",
+  "area": "Haematology",
+  "name": "Bleeding and clotting disorders",
+  "kind": "topic",
+  "position": 44
+ },
+ {
+  "id": "imed-haematology-lymphomas-and-leukaemias",
+  "rotation": "imed",
+  "area": "Haematology",
+  "name": "Lymphomas and leukaemias",
+  "kind": "topic",
+  "position": 45
+ },
+ {
+  "id": "imed-rheumatology-rheumatoid-arthritis",
+  "rotation": "imed",
+  "area": "Rheumatology",
+  "name": "Rheumatoid arthritis",
+  "kind": "topic",
+  "position": 46
+ },
+ {
+  "id": "imed-rheumatology-gout",
+  "rotation": "imed",
+  "area": "Rheumatology",
+  "name": "Gout",
+  "kind": "topic",
+  "position": 47
+ },
+ {
+  "id": "imed-rheumatology-systemic-lupus-erythematosus",
+  "rotation": "imed",
+  "area": "Rheumatology",
+  "name": "Systemic lupus erythematosus",
+  "kind": "topic",
+  "position": 48
+ },
+ {
+  "id": "imed-emergencies-poisoning-including-organophosphates",
+  "rotation": "imed",
+  "area": "Emergencies",
+  "name": "Poisoning (including organophosphates)",
+  "kind": "topic",
+  "position": 49
+ },
+ {
+  "id": "imed-emergencies-shock-and-anaphylaxis",
+  "rotation": "imed",
+  "area": "Emergencies",
+  "name": "Shock and anaphylaxis",
+  "kind": "topic",
+  "position": 50
+ },
+ {
+  "id": "paeds-clerkship-paediatric-history-birth-development-immunisation-nutrition",
+  "rotation": "paeds",
+  "area": "Clerkship",
+  "name": "Paediatric history (birth, development, immunisation, nutrition)",
+  "kind": "clerkship",
+  "position": 51
+ },
+ {
+  "id": "paeds-clerkship-paediatric-examination",
+  "rotation": "paeds",
+  "area": "Clerkship",
+  "name": "Paediatric examination",
+  "kind": "clerkship",
+  "position": 52
+ },
+ {
+  "id": "paeds-clerkship-neonatal-examination",
+  "rotation": "paeds",
+  "area": "Clerkship",
+  "name": "Neonatal examination",
+  "kind": "clerkship",
+  "position": 53
+ },
+ {
+  "id": "paeds-neonatology-newborn-assessment-and-apgar",
+  "rotation": "paeds",
+  "area": "Neonatology",
+  "name": "Newborn assessment and APGAR",
+  "kind": "topic",
+  "position": 54
+ },
+ {
+  "id": "paeds-neonatology-neonatal-sepsis",
+  "rotation": "paeds",
+  "area": "Neonatology",
+  "name": "Neonatal sepsis",
+  "kind": "topic",
+  "position": 55
+ },
+ {
+  "id": "paeds-neonatology-neonatal-jaundice",
+  "rotation": "paeds",
+  "area": "Neonatology",
+  "name": "Neonatal jaundice",
+  "kind": "topic",
+  "position": 56
+ },
+ {
+  "id": "paeds-neonatology-prematurity-and-respiratory-distress-syndrome",
+  "rotation": "paeds",
+  "area": "Neonatology",
+  "name": "Prematurity and respiratory distress syndrome",
+  "kind": "topic",
+  "position": 57
+ },
+ {
+  "id": "paeds-neonatology-birth-asphyxia-and-hie",
+  "rotation": "paeds",
+  "area": "Neonatology",
+  "name": "Birth asphyxia and HIE",
+  "kind": "topic",
+  "position": 58
+ },
+ {
+  "id": "paeds-growth-development-and-nutrition-growth-monitoring-and-growth-charts",
+  "rotation": "paeds",
+  "area": "Growth, development and nutrition",
+  "name": "Growth monitoring and growth charts",
+  "kind": "topic",
+  "position": 59
+ },
+ {
+  "id": "paeds-growth-development-and-nutrition-developmental-milestones",
+  "rotation": "paeds",
+  "area": "Growth, development and nutrition",
+  "name": "Developmental milestones",
+  "kind": "topic",
+  "position": 60
+ },
+ {
+  "id": "paeds-growth-development-and-nutrition-breastfeeding-and-complementary-feeding",
+  "rotation": "paeds",
+  "area": "Growth, development and nutrition",
+  "name": "Breastfeeding and complementary feeding",
+  "kind": "topic",
+  "position": 61
+ },
+ {
+  "id": "paeds-growth-development-and-nutrition-severe-acute-malnutrition",
+  "rotation": "paeds",
+  "area": "Growth, development and nutrition",
+  "name": "Severe acute malnutrition",
+  "kind": "topic",
+  "position": 62
+ },
+ {
+  "id": "paeds-growth-development-and-nutrition-rickets-and-micronutrient-deficiencies",
+  "rotation": "paeds",
+  "area": "Growth, development and nutrition",
+  "name": "Rickets and micronutrient deficiencies",
+  "kind": "topic",
+  "position": 63
+ },
+ {
+  "id": "paeds-immunisation-kepi-immunisation-schedule",
+  "rotation": "paeds",
+  "area": "Immunisation",
+  "name": "KEPI immunisation schedule",
+  "kind": "topic",
+  "position": 64
+ },
+ {
+  "id": "paeds-immunisation-vaccine-preventable-diseases",
+  "rotation": "paeds",
+  "area": "Immunisation",
+  "name": "Vaccine-preventable diseases",
+  "kind": "topic",
+  "position": 65
+ },
+ {
+  "id": "paeds-emergencies-etat-triage-and-resuscitation-etat",
+  "rotation": "paeds",
+  "area": "Emergencies (ETAT+)",
+  "name": "Triage and resuscitation (ETAT+)",
+  "kind": "topic",
+  "position": 66
+ },
+ {
+  "id": "paeds-emergencies-etat-shock-and-dehydration",
+  "rotation": "paeds",
+  "area": "Emergencies (ETAT+)",
+  "name": "Shock and dehydration",
+  "kind": "topic",
+  "position": 67
+ },
+ {
+  "id": "paeds-emergencies-etat-convulsions",
+  "rotation": "paeds",
+  "area": "Emergencies (ETAT+)",
+  "name": "Convulsions",
+  "kind": "topic",
+  "position": 68
+ },
+ {
+  "id": "paeds-emergencies-etat-severe-anaemia-and-transfusion",
+  "rotation": "paeds",
+  "area": "Emergencies (ETAT+)",
+  "name": "Severe anaemia and transfusion",
+  "kind": "topic",
+  "position": 69
+ },
+ {
+  "id": "paeds-infections-pneumonia-imci",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Pneumonia (IMCI)",
+  "kind": "topic",
+  "position": 70
+ },
+ {
+  "id": "paeds-infections-diarrhoea-and-dehydration",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Diarrhoea and dehydration",
+  "kind": "topic",
+  "position": 71
+ },
+ {
+  "id": "paeds-infections-malaria-in-children",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Malaria in children",
+  "kind": "topic",
+  "position": 72
+ },
+ {
+  "id": "paeds-infections-meningitis-in-children",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Meningitis in children",
+  "kind": "topic",
+  "position": 73
+ },
+ {
+  "id": "paeds-infections-paediatric-hiv",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Paediatric HIV",
+  "kind": "topic",
+  "position": 74
+ },
+ {
+  "id": "paeds-infections-paediatric-tuberculosis",
+  "rotation": "paeds",
+  "area": "Infections",
+  "name": "Paediatric tuberculosis",
+  "kind": "topic",
+  "position": 75
+ },
+ {
+  "id": "paeds-cardiac-congenital-heart-disease",
+  "rotation": "paeds",
+  "area": "Cardiac",
+  "name": "Congenital heart disease",
+  "kind": "topic",
+  "position": 76
+ },
+ {
+  "id": "paeds-cardiac-rheumatic-fever",
+  "rotation": "paeds",
+  "area": "Cardiac",
+  "name": "Rheumatic fever",
+  "kind": "topic",
+  "position": 77
+ },
+ {
+  "id": "paeds-renal-nephrotic-syndrome-in-children",
+  "rotation": "paeds",
+  "area": "Renal",
+  "name": "Nephrotic syndrome in children",
+  "kind": "topic",
+  "position": 78
+ },
+ {
+  "id": "paeds-renal-acute-glomerulonephritis",
+  "rotation": "paeds",
+  "area": "Renal",
+  "name": "Acute glomerulonephritis",
+  "kind": "topic",
+  "position": 79
+ },
+ {
+  "id": "paeds-neurology-cerebral-palsy",
+  "rotation": "paeds",
+  "area": "Neurology",
+  "name": "Cerebral palsy",
+  "kind": "topic",
+  "position": 80
+ },
+ {
+  "id": "paeds-neurology-febrile-convulsions",
+  "rotation": "paeds",
+  "area": "Neurology",
+  "name": "Febrile convulsions",
+  "kind": "topic",
+  "position": 81
+ },
+ {
+  "id": "paeds-haematology-and-oncology-sickle-cell-disease-in-children",
+  "rotation": "paeds",
+  "area": "Haematology and oncology",
+  "name": "Sickle cell disease in children",
+  "kind": "topic",
+  "position": 82
+ },
+ {
+  "id": "paeds-haematology-and-oncology-burkitt-lymphoma",
+  "rotation": "paeds",
+  "area": "Haematology and oncology",
+  "name": "Burkitt lymphoma",
+  "kind": "topic",
+  "position": 83
+ },
+ {
+  "id": "paeds-haematology-and-oncology-wilms-tumour-nephroblastoma",
+  "rotation": "paeds",
+  "area": "Haematology and oncology",
+  "name": "Wilms tumour (nephroblastoma)",
+  "kind": "topic",
+  "position": 84
+ },
+ {
+  "id": "paeds-haematology-and-oncology-acute-lymphoblastic-leukaemia",
+  "rotation": "paeds",
+  "area": "Haematology and oncology",
+  "name": "Acute lymphoblastic leukaemia",
+  "kind": "topic",
+  "position": 85
+ },
+ {
+  "id": "rh-clerkship-obstetric-history-and-examination",
+  "rotation": "rh",
+  "area": "Clerkship",
+  "name": "Obstetric history and examination",
+  "kind": "clerkship",
+  "position": 86
+ },
+ {
+  "id": "rh-clerkship-gynaecological-history-and-examination",
+  "rotation": "rh",
+  "area": "Clerkship",
+  "name": "Gynaecological history and examination",
+  "kind": "clerkship",
+  "position": 87
+ },
+ {
+  "id": "rh-antenatal-care-focused-antenatal-care-and-anc-profile",
+  "rotation": "rh",
+  "area": "Antenatal care",
+  "name": "Focused antenatal care and ANC profile",
+  "kind": "topic",
+  "position": 88
+ },
+ {
+  "id": "rh-antenatal-care-anaemia-in-pregnancy",
+  "rotation": "rh",
+  "area": "Antenatal care",
+  "name": "Anaemia in pregnancy",
+  "kind": "topic",
+  "position": 89
+ },
+ {
+  "id": "rh-antenatal-care-hiv-in-pregnancy-and-pmtct",
+  "rotation": "rh",
+  "area": "Antenatal care",
+  "name": "HIV in pregnancy and PMTCT",
+  "kind": "topic",
+  "position": 90
+ },
+ {
+  "id": "rh-antenatal-care-malaria-in-pregnancy",
+  "rotation": "rh",
+  "area": "Antenatal care",
+  "name": "Malaria in pregnancy",
+  "kind": "topic",
+  "position": 91
+ },
+ {
+  "id": "rh-early-pregnancy-abortion-and-post-abortion-care",
+  "rotation": "rh",
+  "area": "Early pregnancy",
+  "name": "Abortion and post-abortion care",
+  "kind": "topic",
+  "position": 92
+ },
+ {
+  "id": "rh-early-pregnancy-ectopic-pregnancy",
+  "rotation": "rh",
+  "area": "Early pregnancy",
+  "name": "Ectopic pregnancy",
+  "kind": "topic",
+  "position": 93
+ },
+ {
+  "id": "rh-early-pregnancy-hyperemesis-gravidarum",
+  "rotation": "rh",
+  "area": "Early pregnancy",
+  "name": "Hyperemesis gravidarum",
+  "kind": "topic",
+  "position": 94
+ },
+ {
+  "id": "rh-early-pregnancy-gestational-trophoblastic-disease",
+  "rotation": "rh",
+  "area": "Early pregnancy",
+  "name": "Gestational trophoblastic disease",
+  "kind": "topic",
+  "position": 95
+ },
+ {
+  "id": "rh-labour-normal-labour-and-the-partograph",
+  "rotation": "rh",
+  "area": "Labour",
+  "name": "Normal labour and the partograph",
+  "kind": "topic",
+  "position": 96
+ },
+ {
+  "id": "rh-labour-prolonged-and-obstructed-labour",
+  "rotation": "rh",
+  "area": "Labour",
+  "name": "Prolonged and obstructed labour",
+  "kind": "topic",
+  "position": 97
+ },
+ {
+  "id": "rh-labour-malpresentation-and-malposition",
+  "rotation": "rh",
+  "area": "Labour",
+  "name": "Malpresentation and malposition",
+  "kind": "topic",
+  "position": 98
+ },
+ {
+  "id": "rh-labour-caesarean-section-and-vbac",
+  "rotation": "rh",
+  "area": "Labour",
+  "name": "Caesarean section and VBAC",
+  "kind": "topic",
+  "position": 99
+ },
+ {
+  "id": "rh-labour-induction-of-labour",
+  "rotation": "rh",
+  "area": "Labour",
+  "name": "Induction of labour",
+  "kind": "topic",
+  "position": 100
+ },
+ {
+  "id": "rh-obstetric-emergencies-postpartum-haemorrhage",
+  "rotation": "rh",
+  "area": "Obstetric emergencies",
+  "name": "Postpartum haemorrhage",
+  "kind": "topic",
+  "position": 101
+ },
+ {
+  "id": "rh-obstetric-emergencies-antepartum-haemorrhage",
+  "rotation": "rh",
+  "area": "Obstetric emergencies",
+  "name": "Antepartum haemorrhage",
+  "kind": "topic",
+  "position": 102
+ },
+ {
+  "id": "rh-obstetric-emergencies-pre-eclampsia-and-eclampsia",
+  "rotation": "rh",
+  "area": "Obstetric emergencies",
+  "name": "Pre-eclampsia and eclampsia",
+  "kind": "topic",
+  "position": 103
+ },
+ {
+  "id": "rh-obstetric-emergencies-cord-prolapse-and-shoulder-dystocia",
+  "rotation": "rh",
+  "area": "Obstetric emergencies",
+  "name": "Cord prolapse and shoulder dystocia",
+  "kind": "topic",
+  "position": 104
+ },
+ {
+  "id": "rh-obstetric-emergencies-uterine-rupture",
+  "rotation": "rh",
+  "area": "Obstetric emergencies",
+  "name": "Uterine rupture",
+  "kind": "topic",
+  "position": 105
+ },
+ {
+  "id": "rh-puerperium-normal-puerperium",
+  "rotation": "rh",
+  "area": "Puerperium",
+  "name": "Normal puerperium",
+  "kind": "topic",
+  "position": 106
+ },
+ {
+  "id": "rh-puerperium-puerperal-sepsis",
+  "rotation": "rh",
+  "area": "Puerperium",
+  "name": "Puerperal sepsis",
+  "kind": "topic",
+  "position": 107
+ },
+ {
+  "id": "rh-medical-disorders-in-pregnancy-diabetes-in-pregnancy",
+  "rotation": "rh",
+  "area": "Medical disorders in pregnancy",
+  "name": "Diabetes in pregnancy",
+  "kind": "topic",
+  "position": 108
+ },
+ {
+  "id": "rh-medical-disorders-in-pregnancy-heart-disease-in-pregnancy",
+  "rotation": "rh",
+  "area": "Medical disorders in pregnancy",
+  "name": "Heart disease in pregnancy",
+  "kind": "topic",
+  "position": 109
+ },
+ {
+  "id": "rh-gynaecology-abnormal-uterine-bleeding",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Abnormal uterine bleeding",
+  "kind": "topic",
+  "position": 110
+ },
+ {
+  "id": "rh-gynaecology-uterine-fibroids",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Uterine fibroids",
+  "kind": "topic",
+  "position": 111
+ },
+ {
+  "id": "rh-gynaecology-pid-and-sexually-transmitted-infections",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "PID and sexually transmitted infections",
+  "kind": "topic",
+  "position": 112
+ },
+ {
+  "id": "rh-gynaecology-infertility",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Infertility",
+  "kind": "topic",
+  "position": 113
+ },
+ {
+  "id": "rh-gynaecology-amenorrhoea",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Amenorrhoea",
+  "kind": "topic",
+  "position": 114
+ },
+ {
+  "id": "rh-gynaecology-ovarian-tumours",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Ovarian tumours",
+  "kind": "topic",
+  "position": 115
+ },
+ {
+  "id": "rh-gynaecology-cervical-cancer-and-screening",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Cervical cancer and screening",
+  "kind": "topic",
+  "position": 116
+ },
+ {
+  "id": "rh-gynaecology-pelvic-organ-prolapse",
+  "rotation": "rh",
+  "area": "Gynaecology",
+  "name": "Pelvic organ prolapse",
+  "kind": "topic",
+  "position": 117
+ },
+ {
+  "id": "rh-family-planning-contraceptive-methods",
+  "rotation": "rh",
+  "area": "Family planning",
+  "name": "Contraceptive methods",
+  "kind": "topic",
+  "position": 118
+ },
+ {
+  "id": "rh-family-planning-family-planning-counselling",
+  "rotation": "rh",
+  "area": "Family planning",
+  "name": "Family planning counselling",
+  "kind": "topic",
+  "position": 119
+ },
+ {
+  "id": "surg-history-stations-acute-abdomen-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Acute abdomen history",
+  "kind": "osce",
+  "position": 120
+ },
+ {
+  "id": "surg-history-stations-lump-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Lump history",
+  "kind": "osce",
+  "position": 121
+ },
+ {
+  "id": "surg-history-stations-breast-lump-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Breast lump history",
+  "kind": "osce",
+  "position": 122
+ },
+ {
+  "id": "surg-history-stations-dysphagia-and-gi-bleeding-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Dysphagia and GI bleeding history",
+  "kind": "osce",
+  "position": 123
+ },
+ {
+  "id": "surg-history-stations-lower-urinary-tract-symptoms-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Lower urinary tract symptoms history",
+  "kind": "osce",
+  "position": 124
+ },
+ {
+  "id": "surg-history-stations-trauma-history",
+  "rotation": "surg",
+  "area": "History stations",
+  "name": "Trauma history",
+  "kind": "osce",
+  "position": 125
+ },
+ {
+  "id": "surg-examination-stations-abdominal-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Abdominal examination",
+  "kind": "osce",
+  "position": 126
+ },
+ {
+  "id": "surg-examination-stations-hernia-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Hernia examination",
+  "kind": "osce",
+  "position": 127
+ },
+ {
+  "id": "surg-examination-stations-breast-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Breast examination",
+  "kind": "osce",
+  "position": 128
+ },
+ {
+  "id": "surg-examination-stations-thyroid-and-neck-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Thyroid and neck examination",
+  "kind": "osce",
+  "position": 129
+ },
+ {
+  "id": "surg-examination-stations-lump-and-ulcer-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Lump and ulcer examination",
+  "kind": "osce",
+  "position": 130
+ },
+ {
+  "id": "surg-examination-stations-peripheral-vascular-and-varicose-veins-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Peripheral vascular and varicose veins examination",
+  "kind": "osce",
+  "position": 131
+ },
+ {
+  "id": "surg-examination-stations-scrotal-examination",
+  "rotation": "surg",
+  "area": "Examination stations",
+  "name": "Scrotal examination",
+  "kind": "osce",
+  "position": 132
+ },
+ {
+  "id": "surg-procedure-stations-urethral-catheterisation",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "Urethral catheterisation",
+  "kind": "osce",
+  "position": 133
+ },
+ {
+  "id": "surg-procedure-stations-suturing-and-knot-tying",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "Suturing and knot tying",
+  "kind": "osce",
+  "position": 134
+ },
+ {
+  "id": "surg-procedure-stations-nasogastric-tube-insertion",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "Nasogastric tube insertion",
+  "kind": "osce",
+  "position": 135
+ },
+ {
+  "id": "surg-procedure-stations-iv-cannulation",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "IV cannulation",
+  "kind": "osce",
+  "position": 136
+ },
+ {
+  "id": "surg-procedure-stations-wound-care-and-dressing",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "Wound care and dressing",
+  "kind": "osce",
+  "position": 137
+ },
+ {
+  "id": "surg-procedure-stations-scrubbing-gowning-and-gloving",
+  "rotation": "surg",
+  "area": "Procedure stations",
+  "name": "Scrubbing, gowning and gloving",
+  "kind": "osce",
+  "position": 138
+ },
+ {
+  "id": "surg-trauma-and-emergencies-atls-primary-survey",
+  "rotation": "surg",
+  "area": "Trauma and emergencies",
+  "name": "ATLS primary survey",
+  "kind": "osce",
+  "position": 139
+ },
+ {
+  "id": "surg-trauma-and-emergencies-burns-assessment-and-fluids",
+  "rotation": "surg",
+  "area": "Trauma and emergencies",
+  "name": "Burns assessment and fluids",
+  "kind": "osce",
+  "position": 140
+ },
+ {
+  "id": "surg-trauma-and-emergencies-fracture-management-principles",
+  "rotation": "surg",
+  "area": "Trauma and emergencies",
+  "name": "Fracture management principles",
+  "kind": "osce",
+  "position": 141
+ },
+ {
+  "id": "surg-trauma-and-emergencies-head-injury-and-gcs",
+  "rotation": "surg",
+  "area": "Trauma and emergencies",
+  "name": "Head injury and GCS",
+  "kind": "osce",
+  "position": 142
+ },
+ {
+  "id": "surg-data-interpretation-abdominal-and-chest-x-rays",
+  "rotation": "surg",
+  "area": "Data interpretation",
+  "name": "Abdominal and chest X-rays",
+  "kind": "osce",
+  "position": 143
+ },
+ {
+  "id": "surg-data-interpretation-lab-results-fbc-u-e-lfts",
+  "rotation": "surg",
+  "area": "Data interpretation",
+  "name": "Lab results (FBC, U&E, LFTs)",
+  "kind": "osce",
+  "position": 144
+ },
+ {
+  "id": "surg-data-interpretation-arterial-blood-gas-basics",
+  "rotation": "surg",
+  "area": "Data interpretation",
+  "name": "Arterial blood gas basics",
+  "kind": "osce",
+  "position": 145
+ },
+ {
+  "id": "surg-data-interpretation-surgical-instruments",
+  "rotation": "surg",
+  "area": "Data interpretation",
+  "name": "Surgical instruments",
+  "kind": "osce",
+  "position": 146
+ },
+ {
+  "id": "surg-communication-informed-consent",
+  "rotation": "surg",
+  "area": "Communication",
+  "name": "Informed consent",
+  "kind": "osce",
+  "position": 147
+ },
+ {
+  "id": "surg-communication-breaking-bad-news",
+  "rotation": "surg",
+  "area": "Communication",
+  "name": "Breaking bad news",
+  "kind": "osce",
+  "position": 148
+ },
+ {
+  "id": "surg-communication-pre-operative-assessment",
+  "rotation": "surg",
+  "area": "Communication",
+  "name": "Pre-operative assessment",
+  "kind": "osce",
+  "position": 149
+ },
+ {
+  "id": "surg-common-surgical-conditions-appendicitis",
+  "rotation": "surg",
+  "area": "Common surgical conditions",
+  "name": "Appendicitis",
+  "kind": "osce",
+  "position": 150
+ },
+ {
+  "id": "surg-common-surgical-conditions-intestinal-obstruction",
+  "rotation": "surg",
+  "area": "Common surgical conditions",
+  "name": "Intestinal obstruction",
+  "kind": "osce",
+  "position": 151
+ },
+ {
+  "id": "surg-common-surgical-conditions-perforated-peptic-ulcer",
+  "rotation": "surg",
+  "area": "Common surgical conditions",
+  "name": "Perforated peptic ulcer",
+  "kind": "osce",
+  "position": 152
+ },
+ {
+  "id": "surg-common-surgical-conditions-benign-prostatic-hyperplasia",
+  "rotation": "surg",
+  "area": "Common surgical conditions",
+  "name": "Benign prostatic hyperplasia",
+  "kind": "osce",
+  "position": 153
+ }
+]
