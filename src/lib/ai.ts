@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { CardKind } from './types';
+export type CardKind = 'flash' | 'mcq' | 'saq';
 
 /** Free Gemini via a Supabase Edge Function that keeps the API key secret. Optional: the app works without it. */
 export interface DraftCard {

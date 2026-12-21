@@ -46,7 +46,7 @@ export function AuthPage() {
   return (
     <main style={{ maxWidth: 420, paddingTop: '12vh' }}>
       <div className="brand" style={{ marginBottom: 26 }}>
-        <span className="brand-mark">T</span>Tayad
+        <img src="/brand.png" alt="" className="brand-mark" />Tayad
       </div>
       <div className="eyebrow">Final year clinical exams</div>
       <h1 className="title">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>

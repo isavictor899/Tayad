@@ -1,49 +1,79 @@
-import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { supabase } from './lib/supabase';
-import { DEFAULT_SETTINGS, getSettings, getTopics } from './lib/api';
+import { isApp } from './lib/native';
 import { applyTheme, initialTheme, type Theme } from './lib/theme';
-import type { Settings, Topic } from './lib/types';
-import { DataContext } from './context';
+import { LibraryProvider, useLibrary } from './library';
 import { Icon, Loading } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
-import { TodayPage } from './pages/TodayPage';
-import { NotesPage } from './pages/NotesPage';
-import { TopicPage } from './pages/TopicPage';
-import { DocumentsPage, DocumentPage } from './pages/DocumentPages';
-import { ImportPage } from './pages/ImportPage';
-import { SearchPage } from './pages/SearchPage';
-import { PracticePage } from './pages/PracticePage';
-import { PlanPage } from './pages/PlanPage';
+import { HomePage } from './pages/HomePage';
+import { ClinicalsPage, NotesPage, PapersPage, SearchPage, SortPage, UnitPage } from './pages/ShelfPages';
+import { ReaderPage } from './pages/ReaderPage';
+import { FoldersPage } from './pages/FoldersPage';
+import { SchedulePage } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const NAV = [
-  { to: '/', label: 'Today', icon: 'today' },
+  { to: '/', label: 'Home', icon: 'home' },
   { to: '/notes', label: 'Notes', icon: 'notes' },
-  { to: '/practice', label: 'Practice', icon: 'practice' },
-  { to: '/search', label: 'Search', icon: 'search' },
-  { to: '/import', label: 'Import', icon: 'import' },
+  { to: '/clinicals', label: 'Clinicals', icon: 'clinicals' },
+  { to: '/papers', label: 'Papers', icon: 'papers' },
+  { to: '/schedule', label: 'Schedule', icon: 'schedule' },
 ];
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [theme, setTheme] = useState<Theme>(initialTheme());
-
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  if (session === undefined)
+    return (
+      <main>
+        <Loading />
+      </main>
+    );
+  if (!session) return <AuthPage />;
+  return (
+    <LibraryProvider key={session.user.id}>
+      <Shell email={session.user.email ?? ''} />
+    </LibraryProvider>
+  );
+}
 
-  const reloadSettings = useCallback(async () => setSettings(await getSettings()), []);
+function Shell({ email }: { email: string }) {
+  const lib = useLibrary();
+  const loc = useLocation();
+  const nav = useNavigate();
+  const [theme, setTheme] = useState<Theme>(initialTheme());
+
+  // Tapping a reminder opens the right screen.
   useEffect(() => {
-    if (!session) return;
-    getTopics().then(setTopics);
-    reloadSettings().catch(() => undefined);
-  }, [session, reloadSettings]);
+    if (!isApp) return;
+    const sub = LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+      const route = (a.notification.extra as { route?: string } | undefined)?.route;
+      if (route) nav(route);
+    });
+    return () => void sub.then((s) => s.remove());
+  }, [nav]);
+
+  // Coming back to the app: look for new files (e.g. a book just sent with X Beam).
+  useEffect(() => {
+    const on = () => document.visibilityState === 'visible' && lib.indexed && void lib.rescan();
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, [lib]);
+
+  if (loc.pathname.startsWith('/read/')) {
+    return (
+      <Routes>
+        <Route path="/read/:id" element={<ReaderPage />} />
+      </Routes>
+    );
+  }
 
   const toggleTheme = () => {
     const t = theme === 'dark' ? 'light' : 'dark';
@@ -51,60 +81,63 @@ export function App() {
     applyTheme(t);
   };
 
-  if (session === undefined) return <main><Loading /></main>;
-  if (!session) return <AuthPage />;
-
   return (
-    <DataContext.Provider value={{ topics, settings, reloadSettings, email: session.user.email ?? '' }}>
-      <div className="app">
-        <header className="topbar">
-          <NavLink to="/" className="brand">
-            <span className="brand-mark">T</span>Tayad
-          </NavLink>
-          <nav className="nav">
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.to === '/'}>
-                {n.label}
-              </NavLink>
-            ))}
-            <NavLink to="/plan">Plan</NavLink>
-          </nav>
-          <span className="spacer" />
-          <button className="btn small" onClick={toggleTheme} aria-label="Switch theme" title="Switch theme">
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
-          <NavLink to="/settings" className="btn small" aria-label="Settings" title="Settings">
-            <Icon name="settings" />
-          </NavLink>
-        </header>
-        <main>
-          {topics.length === 0 ? (
-            <Loading />
-          ) : (
-            <Routes>
-              <Route path="/" element={<TodayPage />} />
-              <Route path="/notes" element={<NotesPage />} />
-              <Route path="/topic/:id" element={<TopicPage />} />
-              <Route path="/documents" element={<DocumentsPage />} />
-              <Route path="/doc/:id" element={<DocumentPage />} />
-              <Route path="/import" element={<ImportPage />} />
-              <Route path="/search" element={<SearchPage />} />
-              <Route path="/practice" element={<PracticePage />} />
-              <Route path="/plan" element={<PlanPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<p className="muted">Page not found.</p>} />
-            </Routes>
-          )}
-        </main>
-        <nav className="bottombar">
+    <div className="app">
+      <header className="topbar">
+        <NavLink to="/" className="brand">
+          <img src="/brand.png" alt="" className="brand-mark" />
+          Tayad
+        </NavLink>
+        <nav className="nav">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}>
-              <Icon name={n.icon} />
               {n.label}
             </NavLink>
           ))}
         </nav>
-      </div>
-    </DataContext.Provider>
+        <span className="spacer" />
+        <NavLink to="/search" className="icon-btn" aria-label="Search" title="Search">
+          <Icon name="search" />
+        </NavLink>
+        <NavLink to="/sort" className="icon-btn sort-btn" aria-label="To sort" title="To sort">
+          <Icon name="sort" />
+          {lib.toSort.length > 0 && <span className="dot">{lib.toSort.length > 99 ? '99+' : lib.toSort.length}</span>}
+        </NavLink>
+        <button className="icon-btn" onClick={toggleTheme} aria-label="Switch theme" title="Switch theme">
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        </button>
+        <NavLink to="/settings" className="icon-btn" aria-label="Settings" title="Settings">
+          <Icon name="settings" />
+        </NavLink>
+      </header>
+      <main>
+        {!lib.loaded ? (
+          <Loading text="Opening your library…" />
+        ) : (
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/unit/:id" element={<UnitPage />} />
+            <Route path="/clinicals" element={<ClinicalsPage />} />
+            <Route path="/papers" element={<PapersPage />} />
+            <Route path="/sort" element={<SortPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/folders" element={<FoldersPage />} />
+            <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/settings" element={<SettingsPage email={email} />} />
+            <Route path="*" element={<p className="muted">Page not found.</p>} />
+          </Routes>
+        )}
+        {lib.error ? <div className="notice error" style={{ marginTop: 16 }}>{lib.error instanceof Error ? lib.error.message : String(lib.error)}</div> : null}
+      </main>
+      <nav className="bottombar">
+        {NAV.map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.to === '/'}>
+            <Icon name={n.icon} />
+            {n.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
   );
 }
