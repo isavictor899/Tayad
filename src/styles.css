@@ -247,3 +247,13 @@ h3 { font-size: 16px; letter-spacing: -0.2px; }
 @media (max-width: 520px) { .row-actions { flex-direction: column; } }
 .move-btn { flex: none; }
 .also-list { display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow: auto; }
+.tabs-row { display: flex; gap: 6px; margin: 4px 0 14px; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); width: fit-content; max-width: 100%; }
+.tabs-row button { border: 0; background: transparent; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.tabs-row button.on { background: var(--accent); color: var(--on-accent); }
+.tabs-row .count { opacity: 0.65; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.remove-bar { position: sticky; top: calc(64px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 12px; }
+.remove-bar > span { flex: 1; }
+.file-row.pick { padding: 10px 12px; gap: 12px; cursor: pointer; }
+.file-row.pick input { width: 20px; height: 20px; accent-color: #e5484d; flex: none; }
+.file-row.pick.off { opacity: 0.55; }
+.file-row.pick a { text-decoration: none; }

@@ -25,7 +25,7 @@ export interface LibraryState {
   rescan: () => Promise<void>;
   /** Read 3 pages of everything in To sort again. */
   lookDeeper: () => Promise<number>;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string | string[]) => Promise<void>;
   restore: (id: string) => Promise<void>;
   removed: LibFile[];
   /** Is the file on this device? */
@@ -136,9 +136,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }, [reload]);
 
-  const remove = useCallback(async (id: string) => {
-    await removeFromApp(id);
-    setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED } : f)));
+  const remove = useCallback(async (id: string | string[]) => {
+    const ids = new Set(Array.isArray(id) ? id : [id]);
+    await removeFromApp([...ids]);
+    setFiles((fs) => fs.map((f) => (ids.has(f.id) ? { ...f, section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED } : f)));
   }, []);
   const restore = useCallback(async (id: string) => {
     const { error } = await supabase.from('tayad_files').update({ section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' }).eq('id', id);

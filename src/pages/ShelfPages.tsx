@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../library';
-import { REMOVED, type LibFile } from '../lib/library';
+import { looksUnrelated, REMOVED, type LibFile } from '../lib/library';
 import { CLINICAL_KINDS, ROTATIONS, rotationOf, unitById, unitLabel } from '../lib/units';
 import { FileList, MoveDialog } from '../components/Files';
 import { Bar, Head, Icon } from '../components/ui';
@@ -188,6 +188,7 @@ export function SortPage() {
     try {
       const before = lib.toSort.length;
       const n = await lib.lookDeeper();
+      setOpenRemove(true);
       setNote(n ? `Placed ${n} more file${n === 1 ? '' : 's'} after reading their first pages.` : before ? 'Read the first pages again: nothing new to go on. Place these yourself or remove them.' : 'Nothing to look at.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
@@ -199,7 +200,16 @@ export function SortPage() {
     if (!confirm(`Remove “${f.title}” from Tayad?\n\nThe file itself stays on your device; Tayad just won't show it or add it back.`)) return;
     await lib.remove(f.id);
   };
-  const unrelated = (f: LibFile) => /don’t match any unit|No readable text/.test(f.reason ?? '');
+  const unrelated = looksUnrelated;
+  const [tab, setTab] = useState<'place' | 'remove'>('place');
+  const [openRemove, setOpenRemove] = useState(false);
+  // After "Look deeper", show what it flagged straight away.
+  useEffect(() => {
+    if (openRemove && lib.toSort.some(looksUnrelated)) setTab('remove');
+    if (openRemove) setOpenRemove(false);
+  }, [openRemove, lib.toSort]);
+  const flagged = lib.toSort.filter(unrelated).sort(byTitle);
+  const toPlace = lib.toSort.filter((f) => !unrelated(f)).sort(byTitle);
   return (
     <>
       <Head
@@ -216,9 +226,21 @@ export function SortPage() {
       />
       {busy && lib.scanning?.phase === 'deep' && <ScanBanner />}
       {note && <div className="notice">{note}</div>}
+      <div className="tabs-row">
+        <button className={tab === 'place' ? 'on' : ''} onClick={() => setTab('place')}>
+          To place <span className="count">{toPlace.length}</span>
+        </button>
+        <button className={tab === 'remove' ? 'on' : ''} onClick={() => setTab('remove')}>
+          Probably not notes <span className="count">{flagged.length}</span>
+        </button>
+      </div>
+      {tab === 'remove' ? (
+        <RemoveTab files={flagged} onDeeper={deeper} busy={busy} />
+      ) : (
+      <>
       <p className="small muted">“Look deeper” reads the first 3 pages or slides of each file below and sorts it again by what it says.</p>
       <div className="file-list">
-        {lib.toSort.sort(byTitle).map((f) => (
+        {toPlace.map((f) => (
           <div key={f.id} className="file-row">
             <Link to={`/read/${f.id}`} className="file-main">
               <span className={`ext ext-${f.ext}`}>{f.ext.toUpperCase().slice(0, 4)}</span>
@@ -237,6 +259,8 @@ export function SortPage() {
           </div>
         ))}
       </div>
+      </>
+      )}
       {moving && <MoveDialog f={moving} onClose={() => setMoving(null)} />}
       <h2>Not notes</h2>
       <p className="muted small">Videos, screenshots and personal files Tayad keeps out of your shelves ({hidden.length}).</p>
@@ -279,6 +303,74 @@ export function SortPage() {
           )}
         </>
       )}
+    </>
+  );
+}
+
+/** Everything Look deeper flagged as probably not study notes, ticked, removed in one go. */
+function RemoveTab({ files, onDeeper, busy }: { files: LibFile[]; onDeeper: () => void; busy: boolean }) {
+  const lib = useLibrary();
+  const [unticked, setUnticked] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+  const chosen = files.filter((f) => !unticked.has(f.id));
+  const toggle = (id: string) =>
+    setUnticked((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const removeChosen = async () => {
+    if (!chosen.length) return;
+    if (!confirm(`Remove ${chosen.length} file${chosen.length === 1 ? '' : 's'} from Tayad?\n\nThe files themselves stay on your device; Tayad just stops showing them and won't add them back. You can put any back from the Removed list.`)) return;
+    setRemoving(true);
+    try {
+      await lib.remove(chosen.map((f) => f.id));
+      setDone(chosen.length);
+      setUnticked(new Set());
+    } finally {
+      setRemoving(false);
+    }
+  };
+  if (!files.length)
+    return (
+      <div className="card stack">
+        <span>{done ? `Removed ${done} file${done === 1 ? '' : 's'}.` : 'Nothing flagged yet.'}</span>
+        <span className="small muted">“Look deeper” reads the first 3 pages of every file in To sort. Files that match no unit, or have no readable text, show up here.</span>
+        <button className="btn" onClick={onDeeper} disabled={busy}>
+          <Icon name="refresh" size={16} /> {busy ? 'Reading…' : 'Look deeper'}
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <div className="remove-bar card">
+        <span className="small">
+          <strong>{chosen.length}</strong> of {files.length} ticked
+        </span>
+        <button className="btn small ghost" onClick={() => setUnticked(chosen.length ? new Set(files.map((f) => f.id)) : new Set())}>
+          {chosen.length ? 'Untick all' : 'Tick all'}
+        </button>
+        <button className="btn small danger" disabled={!chosen.length || removing} onClick={removeChosen}>
+          {removing ? 'Removing…' : `Remove ${chosen.length}`}
+        </button>
+      </div>
+      <p className="small muted">Untick anything that is study material, or tap its name to open it and check.</p>
+      <div className="file-list">
+        {files.map((f) => (
+          <label key={f.id} className={`file-row pick ${unticked.has(f.id) ? 'off' : ''}`}>
+            <input type="checkbox" checked={!unticked.has(f.id)} onChange={() => toggle(f.id)} />
+            <span className={`ext ext-${f.ext}`}>{f.ext.toUpperCase().slice(0, 4)}</span>
+            <span className="file-text">
+              <Link to={`/read/${f.id}`} onClick={(e) => e.stopPropagation()}>
+                <strong>{f.title}</strong>
+              </Link>
+              <span className="muted small">{f.reason}</span>
+            </span>
+          </label>
+        ))}
+      </div>
     </>
   );
 }

@@ -327,9 +327,15 @@ export async function deepSort(files: LibFile[], onProgress: (p: ScanProgress) =
 }
 
 /** Takes a file out of Tayad for good. The file itself stays where it is. */
-export async function removeFromApp(id: string) {
-  check(await supabase.from('tayad_files').update({ section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED, updated_at: new Date().toISOString() }).eq('id', id));
+export async function removeFromApp(ids: string | string[]) {
+  const list = Array.isArray(ids) ? ids : [ids];
+  for (let i = 0; i < list.length; i += 200) {
+    check(await supabase.from('tayad_files').update({ section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED, updated_at: new Date().toISOString() }).in('id', list.slice(i, i + 200)));
+  }
 }
+
+/** Files whose first pages matched no unit or had no readable text: likely not study notes. */
+export const looksUnrelated = (f: Pick<LibFile, 'reason'>) => /don’t match any unit|No readable text/.test(f.reason ?? '');
 export const REMOVED = 'Removed by you';
 
 export async function refile(id: string, patch: Partial<Pick<LibFile, 'section' | 'unit' | 'clinical' | 'kind' | 'title'>>) {
