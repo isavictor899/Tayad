@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLibrary } from '../library';
 import { refile, type LibFile } from '../lib/library';
 import { CLINICAL_KINDS, rotationOf, unitLabel, type Section } from '../lib/units';
-import { loadThumb } from './viewer/thumbs';
+import { CoverArt } from './CoverArt';
 import { Bar, Icon, SECTIONS, UnitSelect } from './ui';
 
 export const sizeText = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(b > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -164,26 +164,27 @@ export function ContinueRow() {
 
 function ContinueCard({ f, position, total }: { f: LibFile; position: number; total: number | null }) {
   const lib = useLibrary();
-  const [thumb, setThumb] = useState<string | undefined>();
-  useEffect(() => {
-    loadThumb(f.id).then(setThumb);
-  }, [f.id]);
   const rot = rotationOf(f.unit);
   const here = lib.here(f);
-  const unitName = unitLabel(f.unit);
+  const where = !total ? 'Opened' : f.ext === 'docx' ? `${position}% read` : `${f.ext === 'pptx' ? 'Slide' : 'Page'} ${position} of ${total}`;
   return (
     <Link to={`/read/${f.id}`} className={`tv-card rot-${rot?.id ?? 'none'}`}>
       <div className="tv-art">
-        {thumb ? <img src={thumb} alt="" /> : <span className="tv-initials">{f.title.slice(0, 2)}</span>}
-        <span className="tv-play">
-          <Icon name="play" size={16} />
+        <CoverArt file={f} />
+        <span className="tv-overlay">
+          <span className="tv-play">
+            <Icon name="play" size={16} />
+          </span>
+          <span className="tv-progress">
+            <span style={{ width: `${total ? Math.max(3, (position / total) * 100) : 3}%` }} />
+          </span>
         </span>
-        {total ? <span className="tv-progress"><span style={{ width: `${(position / total) * 100}%` }} /></span> : null}
       </div>
       <div className="tv-meta">
         <strong>{f.title}</strong>
         <span className="muted small">
-          {total ? `${f.ext === 'pptx' ? 'Slide' : f.ext === 'docx' ? '' : 'Page'} ${f.ext === 'docx' ? `${position}% read` : `${position} of ${total}`}` : unitName}
+          {rot ? `${rot.short ?? rot.name} · ` : ''}
+          {where}
           {!here && ' · on another device'}
         </span>
       </div>

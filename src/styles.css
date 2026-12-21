@@ -140,19 +140,23 @@ h3 { font-size: 16px; letter-spacing: -0.2px; }
 .insight.too_much, .insight.neglected, .insight.never { border-left-color: var(--accent); }
 
 /* continue reading (Apple TV style) */
-.shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 280px); gap: 14px; overflow-x: auto; padding: 4px 2px 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 300px); gap: 16px; overflow-x: auto; padding: 4px 2px 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .shelf-row::-webkit-scrollbar { display: none; }
-.tv-card { text-decoration: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 9px; transition: transform 0.25s var(--ease); }
+.tv-card { text-decoration: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 10px; transition: transform 0.25s var(--ease); }
 .tv-card:hover, .tv-card:focus-visible { transform: scale(1.03); }
-.tv-art { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: linear-gradient(140deg, var(--card-strong), var(--card)); border: 1px solid var(--border); display: grid; place-items: center; }
-.tv-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.tv-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 55%); }
-.tv-initials { font-size: 44px; font-weight: 900; letter-spacing: -2px; opacity: 0.35; text-transform: uppercase; }
-.tv-play { position: absolute; left: 12px; bottom: 14px; z-index: 1; width: 32px; height: 32px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #000; display: grid; place-items: center; }
-.tv-progress { position: absolute; left: 54px; right: 14px; bottom: 28px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); z-index: 1; overflow: hidden; }
-.tv-progress span { display: block; height: 100%; background: #fff; }
-.tv-meta { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
-.tv-meta strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-art { position: relative; aspect-ratio: 400 / 216; border-radius: 20px; overflow: hidden; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12); }
+.cover-art { display: block; width: 100%; height: 100%; }
+.tv-overlay { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 26px 14px 13px; background: linear-gradient(to top, rgba(0, 0, 0, 0.16), transparent); }
+.rot-surg .tv-overlay { background: linear-gradient(to top, rgba(0, 0, 0, 0.22), transparent); }
+.tv-progress { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.tv-play { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); color: #111; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.tv-progress { flex: 1; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.7); overflow: hidden; }
+.tv-progress span { background: #1d1d1b; }
+.rot-surg .tv-progress span { background: #fff; }
+.tv-progress span { display: block; height: 100%; background: #fff; border-radius: 5px; }
+.tv-meta { display: flex; flex-direction: column; gap: 3px; padding: 0 2px; }
+.tv-meta strong { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 760px) { .shelf-row { grid-auto-columns: 78%; } }
 
 /* shelves */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }

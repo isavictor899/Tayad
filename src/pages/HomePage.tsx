@@ -102,7 +102,7 @@ export function HomePage() {
                     <div key={r.id} className={`balance-row rot-${r.id}`}>
                       <span className="small">{r.name}</span>
                       <Bar value={r.seconds} max={Math.max(...bal.perRotation.map((x) => x.seconds))} />
-                      <span className="small muted">{r.seconds >= 3600 ? `${(r.seconds / 3600).toFixed(1)} h` : `${Math.round(r.seconds / 60)} min`}</span>
+                      <span className="small muted">{r.seconds >= 3600 ? `${(r.seconds / 3600).toFixed(1)} h` : r.seconds > 0 && r.seconds < 60 ? '<1 min' : `${Math.round(r.seconds / 60)} min`}</span>
                     </div>
                   ))}
               </div>
