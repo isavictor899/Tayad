@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLibrary } from '../library';
 import { getClasses, getSettings, type Settings } from '../lib/api';
@@ -8,6 +8,7 @@ import type { ClassRow } from '../lib/notify';
 import { DAY_NAMES } from '../lib/timetable';
 import { ContinueRow } from '../components/Files';
 import { Bar, Icon } from '../components/ui';
+import './HomePage.css';
 
 export function HomePage() {
   const lib = useLibrary();
@@ -15,6 +16,7 @@ export function HomePage() {
   const [bal, setBal] = useState<Balance | null>(null);
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [query, setQuery] = useState('');
   useEffect(() => {
     readingLog(28).then((l) => setBal(balance(l))).catch(() => {});
     getClasses().then(setClasses).catch(() => {});
@@ -22,131 +24,108 @@ export function HomePage() {
   }, [lib.progress]);
 
   const now = new Date();
-  const today = now.getDay();
+  const day = now.getDay();
   const showTomorrow = now.getHours() >= 17;
-  const day = showTomorrow ? (today + 1) % 7 : today;
-  const dayClasses = classes.filter((c) => c.day === day).sort((a, b) => a.starts.localeCompare(b.starts));
+  const scheduleDay = showTomorrow ? (day + 1) % 7 : day;
+  const dayClasses = classes.filter((c) => c.day === scheduleDay).sort((a, b) => a.starts.localeCompare(b.starts));
   const daysLeft = settings?.exam_date ? Math.ceil((new Date(settings.exam_date).getTime() - now.getTime()) / 86400e3) : null;
-  const count = (s: string) => {
-    const n = lib.files.filter((f) => f.section === s).length;
-    return `${n} file${n === 1 ? '' : 's'}`;
-  };
+  const totalFiles = lib.files.filter((f) => f.section !== 'skip').length;
+  const hours = bal ? bal.total / 3600 : 0;
+  const hasRecent = [...lib.progress.values()].some((p) => p.status !== 'done' && lib.byId.get(p.file_id)?.section !== 'skip');
+  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const visibleShelves = useMemo(() => [
+    { name: 'Notes', to: '/notes', icon: 'notes', section: 'notes' as const, detail: 'By rotation and unit', tone: 'green' },
+    { name: 'Clinicals', to: '/clinicals', icon: 'clinicals', section: 'clinicals' as const, detail: 'OSCEs, clerking and protocols', tone: 'violet' },
+    { name: 'Past papers', to: '/papers', icon: 'papers', section: 'past_papers' as const, detail: 'CATs, exams and MCQs', tone: 'amber' },
+  ].filter((s) => (s.name + ' ' + s.detail).toLowerCase().includes(query.toLowerCase())), [query]);
 
   return (
-    <>
-      <div className="home-head">
+    <div className="tayad-home">
+      <div className="td-welcome">
         <div>
-          <div className="eyebrow">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1 className="title">{daysLeft !== null && daysLeft > 0 ? `${daysLeft} days to your exams` : 'Your notes'}</h1>
+          <div className="td-kicker">{dateLabel}</div>
+          <h1 className="td-title">{daysLeft !== null && daysLeft > 0 ? daysLeft + ' days to your exams' : 'Good to see you.'}</h1>
+          <p className="td-subtitle">Your study library, ready when you are.</p>
         </div>
-        <form
-          className="home-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = new FormData(e.currentTarget).get('q');
-            nav(`/search?q=${encodeURIComponent(String(q ?? ''))}`);
-          }}
-        >
-          <Icon name="search" size={18} />
-          <input name="q" placeholder="Search your notes" />
+        <form className="td-search" onSubmit={(e) => { e.preventDefault(); nav('/search?q=' + encodeURIComponent(query)); }}>
+          <Icon name="search" size={17} />
+          <input aria-label="Search your library" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your library" />
+          {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>×</button>}
         </form>
       </div>
 
-      {lib.hasFolders === false && (
-        <Link to="/folders" className="card banner">
-          <Icon name="folder" />
-          <span>
-            <strong>Connect your notes folder</strong>
-            <span className="muted small">Tayad sorts everything into units, clinicals and past papers. Your files stay where they are.</span>
-          </span>
-        </Link>
-      )}
-      {lib.scanning && <ScanBanner />}
+      {lib.hasFolders === false && <Link to="/folders" className="td-connect">
+        <span className="td-connect-icon"><Icon name="folder" size={19} /></span>
+        <span><strong>Connect your notes folder</strong><small>Tayad sorts your files into notes, clinicals and past papers. Files stay on your device.</small></span>
+        <Icon name="chevron" size={16} />
+      </Link>}
+      {lib.scanning && <div className="td-scan"><ScanBanner /></div>}
 
-      <ContinueRow />
+      <section className="td-stats" aria-label="Study overview">
+        <article className="td-stat-card"><span className="td-stat-icon"><Icon name="folder" size={18} /></span><span><small>In your library</small><strong>{totalFiles}</strong><em>{totalFiles === 1 ? 'file' : 'files'} organised</em></span></article>
+        <article className="td-stat-card"><span className="td-stat-icon"><Icon name="schedule" size={18} /></span><span><small>Reading · 28 days</small><strong>{hours.toFixed(1)} h</strong><em>across your rotations</em></span></article>
+        <Link to="/sort" className={'td-stat-card td-stat-link' + (lib.toSort.length ? ' td-stat-attention' : '')}><span className="td-stat-icon"><Icon name="sort" size={18} /></span><span><small>To sort</small><strong>{lib.toSort.length}</strong><em>{lib.toSort.length ? 'files need a quick look' : 'everything is in place'}</em></span><Icon name="chevron" size={15} /></Link>
+      </section>
 
-      <div className="grid cols-2">
-        <section className="card">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>{showTomorrow ? 'Tomorrow' : 'Today'} · {DAY_NAMES[day]}</h3>
-            <Link to="/schedule" className="small">Timetable</Link>
+      <section className="td-section td-reading">
+        <div className="td-section-heading"><div><h2>Pick up where you left off</h2><p>Your recent reading, right where you stopped</p></div><Link to="/search">Find a file <Icon name="chevron" size={14} /></Link></div>
+        <ContinueRow />
+        {!hasRecent && <div className="td-empty-reading"><span className="td-empty-mark"><Icon name="book" size={19} /></span><span><strong>Your reading will show up here</strong><small>Open a file in Tayad and your page position will be saved automatically.</small></span><Link to="/notes">Browse notes <Icon name="chevron" size={14} /></Link></div>}
+      </section>
+
+      <div className="td-content-grid">
+        <section className="td-section">
+          <div className="td-section-heading"><div><h2>Your shelves</h2><p>Everything sorted into the right place</p></div><Link to="/notes">View library <Icon name="chevron" size={14} /></Link></div>
+          <div className="td-shelves">
+            {visibleShelves.map((s) => {
+              const count = lib.files.filter((f) => f.section === s.section).length;
+              return <Link to={s.to} className={'td-shelf td-tone-' + s.tone} key={s.name}>
+                <span className="td-shelf-icon"><Icon name={s.icon} size={19} /></span>
+                <span className="td-shelf-title">{s.name}<Icon name="chevron" size={15} /></span>
+                <span className="td-shelf-detail">{count} {count === 1 ? 'file' : 'files'} · {s.detail}</span>
+              </Link>;
+            })}
+            <Link to="/sort" className="td-shelf td-shelf-sort">
+              <span className="td-shelf-icon"><Icon name="sort" size={19} /></span>
+              <span className="td-shelf-title">To sort<Icon name="chevron" size={15} /></span>
+              <span className="td-shelf-detail">{lib.toSort.length ? lib.toSort.length + ' need your attention' : 'All caught up'}</span>
+            </Link>
           </div>
-          {dayClasses.length ? (
-            <ul className="classes">
-              {dayClasses.map((c) => (
-                <li key={c.id}>
-                  <span className="class-time">{c.starts}{c.ends ? `–${c.ends}` : ''}</span>
-                  <span>
-                    <strong>{c.title}</strong>
-                    {(c.venue || c.lecturer) && <span className="muted small"> {[c.venue, c.lecturer].filter(Boolean).join(' · ')}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small">{classes.length ? 'No classes.' : 'Add your timetable to see classes here and get a reminder the night before.'}</p>
-          )}
         </section>
 
-        <section className="card">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>Reading balance · 2 weeks</h3>
-            <span className="small muted">{bal ? `${(bal.total / 3600).toFixed(1)} h` : ''}</span>
-          </div>
-          {bal && bal.total > 0 ? (
-            <>
-              <div className="balance">
-                {bal.perRotation
-                  .filter((r) => (MAIN as readonly string[]).includes(r.id) || r.seconds > 0)
-                  .map((r) => (
-                    <div key={r.id} className={`balance-row rot-${r.id}`}>
-                      <span className="small">{r.name}</span>
-                      <Bar value={r.seconds} max={Math.max(...bal.perRotation.map((x) => x.seconds))} />
-                      <span className="small muted">{r.seconds >= 3600 ? `${(r.seconds / 3600).toFixed(1)} h` : r.seconds > 0 && r.seconds < 60 ? '<1 min' : `${Math.round(r.seconds / 60)} min`}</span>
-                    </div>
-                  ))}
-              </div>
-              {bal.notes.map((n, i) => (
-                <p key={i} className={`insight ${n.kind}`}>{n.text}</p>
-              ))}
-            </>
-          ) : (
-            <p className="muted small">Read in Tayad and it shows which rotations get your time, and which you're leaving behind.</p>
-          )}
-        </section>
-      </div>
+        <aside className="td-side-column">
+          <section className="td-panel">
+            <div className="td-panel-heading"><div><h2>{showTomorrow ? 'Tomorrow' : 'Today'} · {DAY_NAMES[scheduleDay]}</h2><p>{dayClasses.length ? dayClasses.length + ' planned session' + (dayClasses.length === 1 ? '' : 's') : 'Your study schedule'}</p></div><Link to="/schedule" aria-label="Open timetable"><Icon name="calendar" size={17} /></Link></div>
+            {dayClasses.length ? <ol className="td-timeline">{dayClasses.map((c, i) => <li key={c.id}>
+              <time>{c.starts}</time><span className={'td-time-dot td-dot-' + (i % 3)} />
+              <span className="td-class-copy"><strong>{c.title}</strong><small>{[c.ends, c.venue, c.lecturer].filter(Boolean).join(' · ')}</small></span>
+            </li>)}</ol> : <p className="td-no-classes">{classes.length ? 'No classes planned for this day.' : 'Add your timetable to see classes and get a reminder the night before.'}</p>}
+            <Link to="/schedule" className="td-panel-link">Open timetable <Icon name="chevron" size={14} /></Link>
+          </section>
 
-      <h2>Shelves</h2>
-      <div className="tiles small-tiles">
-        <Link to="/notes" className="tile"><span className="tile-name">Notes</span><span className="muted small">{count('notes')}</span></Link>
-        <Link to="/clinicals" className="tile"><span className="tile-name">Clinicals</span><span className="muted small">{count('clinicals')}</span></Link>
-        <Link to="/papers" className="tile"><span className="tile-name">Past papers</span><span className="muted small">{count('past_papers')}</span></Link>
-        <Link to="/sort" className={`tile ${lib.toSort.length ? 'attention' : ''}`}><span className="tile-name">To sort</span><span className="muted small">{lib.toSort.length ? `${lib.toSort.length} need you` : 'All sorted'}</span></Link>
+          <section className="td-balance">
+            <div className="td-balance-heading"><span><small>Reading balance · 28 days</small><strong>Keep every rotation moving</strong></span><Icon name="edit" size={19} /></div>
+            {bal && bal.total > 0 ? <div className="td-balance-rows">{bal.perRotation.filter((r) => (MAIN as readonly string[]).includes(r.id) || r.seconds > 0).map((r) => {
+              const max = Math.max(...bal.perRotation.map((x) => x.seconds), 1);
+              const time = r.seconds >= 3600 ? (r.seconds / 3600).toFixed(1) + ' h' : r.seconds > 0 && r.seconds < 60 ? '<1 min' : Math.round(r.seconds / 60) + ' min';
+              return <div className="td-balance-row" key={r.id}><span>{r.name}</span><Bar value={r.seconds} max={max} /><small>{time}</small></div>;
+            })}</div> : <p className="td-balance-empty">Read in Tayad and your balance will show which rotations are getting your time.</p>}
+            <Link to="/notes" className="td-balance-link">Explore your notes <Icon name="chevron" size={14} /></Link>
+          </section>
+        </aside>
       </div>
-    </>
+      <footer className="td-footer"><span>Made for the long road to becoming a doctor.</span><span>Your files stay on your device.</span></footer>
+    </div>
   );
 }
 
 export function ScanBanner() {
   const { scanning } = useLibrary();
   if (!scanning) return null;
-  const text =
-    scanning.phase === 'listing'
-      ? `Looking through ${scanning.folder ?? 'your folders'}… ${scanning.done} files`
-      : scanning.phase === 'reading'
-        ? `Recognising files… ${scanning.done} of ${scanning.total}`
-        : scanning.phase === 'sorting'
-          ? `Sorting new files… ${scanning.done} of ${scanning.total}`
-          : scanning.phase === 'saving'
-            ? 'Saving…'
-            : scanning.phase === 'deep'
-              ? `Reading first pages of unclear files… ${scanning.done} of ${scanning.total}`
-              : 'Done';
-  return (
-    <div className="card banner">
-      <span className="spinner" />
-      <span className="small">{text}</span>
-      {scanning.total > 0 && <Bar value={scanning.done} max={scanning.total} />}
-    </div>
-  );
+  const text = scanning.phase === 'listing' ? 'Looking through ' + (scanning.folder ?? 'your folders') + '… ' + scanning.done + ' files'
+    : scanning.phase === 'reading' ? 'Recognising files… ' + scanning.done + ' of ' + scanning.total
+    : scanning.phase === 'sorting' ? 'Sorting new files… ' + scanning.done + ' of ' + scanning.total
+    : scanning.phase === 'saving' ? 'Saving…'
+    : scanning.phase === 'deep' ? 'Reading first pages of unclear files… ' + scanning.done + ' of ' + scanning.total : 'Done';
+  return <div className="card banner"><span className="spinner" /><span className="small">{text}</span>{scanning.total > 0 && <Bar value={scanning.done} max={scanning.total} />}</div>;
 }
