@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { applyTheme, initialTheme } from './lib/theme';
 import { isApp } from './lib/native';
+import { listenForAuthLinks } from './lib/authLinks';
 import './styles.css';
 
 if (!isApp && 'serviceWorker' in navigator && import.meta.env.PROD) {
@@ -11,6 +12,7 @@ if (!isApp && 'serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 applyTheme(initialTheme());
+listenForAuthLinks();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,5 @@
-import { isApp } from '../lib/native';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AUTH_NOTICE, authRedirect } from '../lib/authLinks';
 import { supabase } from '../lib/supabase';
 
 export function AuthPage() {
@@ -8,18 +8,39 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  useEffect(() => {
+    const show = (e: Event) => setMsg((e as CustomEvent<string>).detail);
+    window.addEventListener(AUTH_NOTICE, show);
+    return () => window.removeEventListener(AUTH_NOTICE, show);
+  }, []);
+
+  const resend = async () => {
+    setBusy(true);
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: authRedirect() } });
+    setBusy(false);
+    setMsg(error ? error.message : 'Sent. Open the email on this phone and tap the link: it opens Tayad and signs you in.');
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
+    setUnconfirmed(false);
     const res =
       mode === 'in'
         ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: isApp ? undefined : { emailRedirectTo: window.location.origin } });
+        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: authRedirect() } });
     setBusy(false);
-    if (res.error) return setMsg(res.error.message);
-    if (mode === 'up' && !res.data.session) setMsg(isApp ? 'Check your email and tap the link to confirm, then come back here and sign in.' : 'Check your email to confirm your account, then sign in.');
+    if (res.error) {
+      if (/not confirmed/i.test(res.error.message)) {
+        setUnconfirmed(true);
+        return setMsg('Your email is not confirmed yet. Tap “Resend email”, then tap the link in it.');
+      }
+      return setMsg(res.error.message);
+    }
+    if (mode === 'up' && !res.data.session) setMsg('Check your email and tap the link. It signs you straight in.');
   };
 
   return (
@@ -47,6 +68,11 @@ export function AuthPage() {
           />
         </label>
         {msg && <div className="notice">{msg}</div>}
+        {unconfirmed && (
+          <button type="button" className="btn block" disabled={busy || !email} onClick={resend}>
+            Resend email
+          </button>
+        )}
         <button className="btn primary block" disabled={busy}>
           {busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create account'}
         </button>
