@@ -84,6 +84,8 @@ const paths: Record<string, string> = {
   night: 'M12 3a9 9 0 109 9 7 7 0 01-9-9z',
   sort: 'M4 6h16M7 12h10M10 18h4',
   chevron: 'M9 5l7 7-7 7',
+  book: 'M5 4h9a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h9M9 8h5',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 };
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

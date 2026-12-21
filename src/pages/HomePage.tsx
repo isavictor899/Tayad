@@ -18,7 +18,7 @@ export function HomePage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [query, setQuery] = useState('');
   useEffect(() => {
-    readingLog(28).then((l) => setBal(balance(l))).catch(() => {});
+    readingLog(28).then((l) => setBal(balance(l, new Date(), 28))).catch(() => {});
     getClasses().then(setClasses).catch(() => {});
     getSettings().then(setSettings).catch(() => {});
   }, [lib.progress]);
@@ -109,7 +109,9 @@ export function HomePage() {
               const max = Math.max(...bal.perRotation.map((x) => x.seconds), 1);
               const time = r.seconds >= 3600 ? (r.seconds / 3600).toFixed(1) + ' h' : r.seconds > 0 && r.seconds < 60 ? '<1 min' : Math.round(r.seconds / 60) + ' min';
               return <div className="td-balance-row" key={r.id}><span>{r.name}</span><Bar value={r.seconds} max={max} /><small>{time}</small></div>;
-            })}</div> : <p className="td-balance-empty">Read in Tayad and your balance will show which rotations are getting your time.</p>}
+            })}</div> : null}
+            {bal && bal.total > 0 && bal.notes.length > 0 && <ul className="td-insights">{bal.notes.map((n, i) => <li key={i} className={'td-insight td-insight-' + n.kind}>{n.text}</li>)}</ul>}
+            {bal && bal.total > 0 ? null : <p className="td-balance-empty">Read in Tayad and your balance will show which rotations are getting your time.</p>}
             <Link to="/notes" className="td-balance-link">Explore your notes <Icon name="chevron" size={14} /></Link>
           </section>
         </aside>
