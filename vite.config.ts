@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: null, // registered in main.tsx, on the web only
       manifest: {
         name: 'Tayad',
         short_name: 'Tayad',

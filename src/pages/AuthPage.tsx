@@ -1,3 +1,4 @@
+import { isApp } from '../lib/native';
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
@@ -15,10 +16,10 @@ export function AuthPage() {
     const res =
       mode === 'in'
         ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+        : await supabase.auth.signUp({ email, password, options: isApp ? undefined : { emailRedirectTo: window.location.origin } });
     setBusy(false);
     if (res.error) return setMsg(res.error.message);
-    if (mode === 'up' && !res.data.session) setMsg('Check your email to confirm your account, then sign in.');
+    if (mode === 'up' && !res.data.session) setMsg(isApp ? 'Check your email and tap the link to confirm, then come back here and sign in.' : 'Check your email to confirm your account, then sign in.');
   };
 
   return (

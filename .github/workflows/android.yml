@@ -1,0 +1,63 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.TAYAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tayad.jks"
+            echo "TAYAD_KEYSTORE_PATH=$RUNNER_TEMP/tayad.jks" >> "$GITHUB_ENV"
+            echo "Signing with the Tayad release key."
+          else
+            echo "::warning::No TAYAD_KEYSTORE_B64 secret: signing with a temporary debug key. Each new APK then needs the old one uninstalled first."
+          fi
+
+      - name: Build APK
+        working-directory: android
+        env:
+          TAYAD_KEYSTORE_PASSWORD: ${{ secrets.TAYAD_KEYSTORE_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Rename
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Tayad-build-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tayad-apk
+          path: Tayad-build-*.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Tayad build ${{ github.run_number }}
+          body: |
+            Download the APK below and open it on your phone to install or update Tayad.
+            Commit: ${{ github.sha }}
+          files: Tayad-build-*.apk
+          make_latest: true

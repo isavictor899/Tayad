@@ -1,3 +1,4 @@
+import { isApp } from '../lib/native';
 import { useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../context';
@@ -57,7 +58,7 @@ export function ImportPage() {
       <Head
         eyebrow="Import"
         title="Add your notes"
-        sub="PDFs, Word (.docx), PowerPoint (.pptx), text and photos. Pick files or a whole folder. Reading happens on this device, for free."
+        sub={`PDFs, Word (.docx), PowerPoint (.pptx), text and photos. ${isApp ? 'Pick as many files as you like at once.' : 'Pick files or a whole folder.'} Reading happens on this device, for free.`}
       />
       <div
         className={`drop ${over ? 'over' : ''}`}
@@ -68,7 +69,7 @@ export function ImportPage() {
         <p style={{ marginTop: 0 }}><strong>Drop files here</strong> or</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn primary" onClick={() => fileRef.current?.click()}>Choose files</button>
-          <button className="btn" onClick={() => folderRef.current?.click()}>Choose a folder</button>
+          {!isApp && <button className="btn" onClick={() => folderRef.current?.click()}>Choose a folder</button>}
         </div>
         <input ref={fileRef} type="file" multiple hidden accept=".pdf,.docx,.pptx,.txt,.md,image/*" onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
         <input
@@ -80,7 +81,9 @@ export function ImportPage() {
           onChange={(e) => (add(e.target.files), (e.target.value = ''))}
         />
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Tip: folders named like “Paeds”, “RH”, “IMed” or “Surgery OSCE” are filed automatically.
+          {isApp
+            ? 'Tip: in the file picker, long-press one file then tap others to pick several. Adding a whole folder works from a laptop.'
+            : 'Tip: folders named like “Paeds”, “RH”, “IMed” or “Surgery OSCE” are filed automatically.'}
         </p>
       </div>
 

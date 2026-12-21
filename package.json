@@ -11,6 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
     "@supabase/supabase-js": "^2.120.1",
     "dompurify": "^3.5.2",
     "jszip": "^3.10.2",
@@ -21,6 +24,7 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
