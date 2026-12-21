@@ -31,6 +31,7 @@ export function HomePage() {
   const daysLeft = settings?.exam_date ? Math.ceil((new Date(settings.exam_date).getTime() - now.getTime()) / 86400e3) : null;
   const totalFiles = lib.files.filter((f) => f.section !== 'skip').length;
   const hours = bal ? bal.total / 3600 : 0;
+  const hasRecent = [...lib.progress.values()].some((p) => p.status !== 'done' && lib.byId.get(p.file_id)?.section !== 'skip');
   const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const visibleShelves = useMemo(() => [
     { name: 'Notes', to: '/notes', icon: 'notes', section: 'notes' as const, detail: 'By rotation and unit', tone: 'green' },
@@ -69,7 +70,7 @@ export function HomePage() {
       <section className="td-section td-reading">
         <div className="td-section-heading"><div><h2>Pick up where you left off</h2><p>Your recent reading, right where you stopped</p></div><Link to="/search">Find a file <Icon name="chevron" size={14} /></Link></div>
         <ContinueRow />
-        {lib.progress.size === 0 && <div className="td-empty-reading"><span className="td-empty-mark"><Icon name="book" size={19} /></span><span><strong>Your reading will show up here</strong><small>Open a file in Tayad and your page position will be saved automatically.</small></span><Link to="/notes">Browse notes <Icon name="chevron" size={14} /></Link></div>}
+        {!hasRecent && <div className="td-empty-reading"><span className="td-empty-mark"><Icon name="book" size={19} /></span><span><strong>Your reading will show up here</strong><small>Open a file in Tayad and your page position will be saved automatically.</small></span><Link to="/notes">Browse notes <Icon name="chevron" size={14} /></Link></div>}
       </section>
 
       <div className="td-content-grid">
