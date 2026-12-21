@@ -146,8 +146,8 @@ export function ReaderPage() {
               <Icon name="night" />
             </button>
           )}
-          <button className="icon-btn" aria-label="Move" title="Move to another shelf" onClick={() => setMoving(true)}>
-            <Icon name="move" />
+          <button className="btn small ghost" title="Move to another unit or shelf" onClick={() => setMoving(true)}>
+            Move
           </button>
           <button className="btn small" onClick={done} title="Mark as finished">
             <Icon name="check" size={16} /> Done

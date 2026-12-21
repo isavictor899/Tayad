@@ -34,8 +34,8 @@ export function FileRow({ f, showUnit }: { f: LibFile; showUnit?: boolean }) {
           )}
         </span>
       </Link>
-      <button className="icon-btn" title="Move to another shelf" aria-label="Move" onClick={() => setMoving(true)}>
-        <Icon name="move" size={18} />
+      <button className="btn small move-btn" title="Move to another unit or shelf" onClick={() => setMoving(true)}>
+        Move
       </button>
       {moving && <MoveDialog f={f} onClose={() => setMoving(false)} />}
     </div>
@@ -62,6 +62,34 @@ export function MoveDialog({ f, onClose }: { f: LibFile; onClose: () => void }) 
   const [title, setTitle] = useState(f.title);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [also, setAlso] = useState<{ files: LibFile[]; folder: string; patch: Partial<LibFile> } | null>(null);
+
+  /** Other files from the same folder that Tayad put in the same (wrong) place, and you haven't filed. */
+  const sameFolderMates = (): { files: LibFile[]; folder: string } => {
+    const parent = (p: string) => p.split('/').slice(0, -1).join('/');
+    const folders = new Set(lib.copies.filter((c) => c.file_id === f.id).map((c) => parent(c.path)));
+    const ids = new Set(lib.copies.filter((c) => c.file_id !== f.id && folders.has(parent(c.path))).map((c) => c.file_id));
+    const files = lib.files.filter((x) => ids.has(x.id) && !x.user_filed && x.section === f.section && x.unit === f.unit);
+    const folder = [...folders][0] ?? '';
+    return { files, folder: folder.split('/').slice(-2).join(' / ') };
+  };
+
+  const moveAlso = async () => {
+    if (!also) return;
+    setBusy(true);
+    try {
+      for (const x of also.files) {
+        const patch = { section: also.patch.section!, unit: also.patch.unit ?? null, clinical: also.patch.clinical ?? null, kind: x.kind === 'paper' && also.patch.section !== 'past_papers' ? ('lecture' as const) : also.patch.section === 'past_papers' ? ('paper' as const) : x.kind };
+        await refile(x.id, patch);
+        lib.patchFile(x.id, { ...patch, user_filed: true, confidence: 1 });
+      }
+      finish();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     const patch = {
@@ -72,14 +100,53 @@ export function MoveDialog({ f, onClose }: { f: LibFile; onClose: () => void }) 
       title: title.trim() || f.title,
     };
     try {
+      const mates = patch.section !== f.section || patch.unit !== f.unit ? sameFolderMates() : { files: [], folder: '' };
       await refile(f.id, patch);
-      lib.patchFile(f.id, { ...patch, user_filed: true, confidence: 1 });
-      onClose();
+      if (mates.files.length) {
+        // Keep this file on screen until the question is answered, so the dialog stays open.
+        setAlso({ ...mates, patch });
+        setBusy(false);
+      } else {
+        lib.patchFile(f.id, { ...patch, user_filed: true, confidence: 1 });
+        onClose();
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   };
+  const finish = () => {
+    if (also) lib.patchFile(f.id, { ...also.patch, user_filed: true, confidence: 1 });
+    onClose();
+  };
+
+  if (also) {
+    const where = also.patch.section === 'skip' ? 'Not notes' : also.patch.unit ? unitLabel(also.patch.unit) : SECTIONS.find((s) => s.id === also.patch.section)?.name;
+    return (
+      <div className="sheet-backdrop" onClick={finish}>
+        <div className="sheet" onClick={(e) => e.stopPropagation()}>
+          <strong>Moved ✓</strong>
+          <p style={{ margin: 0 }}>
+            {also.files.length} other file{also.files.length === 1 ? '' : 's'} from the same folder ({also.folder}) {also.files.length === 1 ? 'was' : 'were'} put in the same place. Move {also.files.length === 1 ? 'it' : 'them'} to <strong>{where}</strong> too?
+          </p>
+          <div className="also-list">
+            {also.files.slice(0, 8).map((x) => (
+              <span key={x.id} className="small muted">• {x.title}</span>
+            ))}
+            {also.files.length > 8 && <span className="small muted">and {also.files.length - 8} more</span>}
+          </div>
+          {err && <div className="notice error">{err}</div>}
+          <button className="btn primary block" disabled={busy} onClick={moveAlso}>
+            {busy ? 'Moving…' : `Move ${also.files.length === 1 ? 'it' : `all ${also.files.length}`}`}
+          </button>
+          <button className="btn block" disabled={busy} onClick={finish}>
+            Just this one
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>

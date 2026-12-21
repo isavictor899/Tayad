@@ -245,3 +245,5 @@ h3 { font-size: 16px; letter-spacing: -0.2px; }
 .btn.danger { background: #e5484d; color: #fff; border-color: transparent; }
 .btn.ghost { background: transparent; }
 @media (max-width: 520px) { .row-actions { flex-direction: column; } }
+.move-btn { flex: none; }
+.also-list { display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow: auto; }
