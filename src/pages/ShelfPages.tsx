@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../library';
-import type { LibFile } from '../lib/library';
+import { REMOVED, type LibFile } from '../lib/library';
 import { CLINICAL_KINDS, ROTATIONS, rotationOf, unitById, unitLabel } from '../lib/units';
 import { FileList, MoveDialog } from '../components/Files';
 import { Bar, Head, Icon } from '../components/ui';
+import { ScanBanner } from './HomePage';
 
 const byTitle = (a: LibFile, b: LibFile) => a.title.localeCompare(b.title, undefined, { numeric: true });
 const inRot = (f: LibFile, rot: string) => f.unit === rot || f.unit?.startsWith(rot + '.');
@@ -177,10 +178,45 @@ export function SortPage() {
   const lib = useLibrary();
   const [moving, setMoving] = useState<LibFile | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const hidden = lib.files.filter((f) => f.section === 'skip').sort(byTitle);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const hidden = lib.files.filter((f) => f.section === 'skip' && f.reason !== REMOVED).sort(byTitle);
+  const deeper = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const before = lib.toSort.length;
+      const n = await lib.lookDeeper();
+      setNote(n ? `Placed ${n} more file${n === 1 ? '' : 's'} after reading their first pages.` : before ? 'Read the first pages again: nothing new to go on. Place these yourself or remove them.' : 'Nothing to look at.');
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (f: LibFile) => {
+    if (!confirm(`Remove “${f.title}” from Tayad?\n\nThe file itself stays on your device; Tayad just won't show it or add it back.`)) return;
+    await lib.remove(f.id);
+  };
+  const unrelated = (f: LibFile) => /don’t match any unit|No readable text/.test(f.reason ?? '');
   return (
     <>
-      <Head eyebrow="To sort" title={lib.toSort.length ? `${lib.toSort.length} file${lib.toSort.length === 1 ? '' : 's'} to place` : 'All sorted'} sub="Tayad wasn't sure about these. Tap one to put it on a shelf; it remembers." />
+      <Head
+        eyebrow="To sort"
+        title={lib.toSort.length ? `${lib.toSort.length} file${lib.toSort.length === 1 ? '' : 's'} to place` : 'All sorted'}
+        sub="Tayad wasn't sure about these. Place one and it remembers, or remove what isn't study material."
+        right={
+          lib.toSort.length > 0 ? (
+            <button className="btn primary" onClick={deeper} disabled={busy || !!lib.scanning}>
+              <Icon name="refresh" size={16} /> {busy ? 'Reading…' : 'Look deeper'}
+            </button>
+          ) : undefined
+        }
+      />
+      {busy && lib.scanning?.phase === 'deep' && <ScanBanner />}
+      {note && <div className="notice">{note}</div>}
+      <p className="small muted">“Look deeper” reads the first 3 pages or slides of each file below and sorts it again by what it says.</p>
       <div className="file-list">
         {lib.toSort.sort(byTitle).map((f) => (
           <div key={f.id} className="file-row">
@@ -188,10 +224,16 @@ export function SortPage() {
               <span className={`ext ext-${f.ext}`}>{f.ext.toUpperCase().slice(0, 4)}</span>
               <span className="file-text">
                 <strong>{f.title}</strong>
-                <span className="muted small">{f.unit ? `Best guess: ${unitLabel(f.unit)}` : 'No guess'} · {f.reason}</span>
+                <span className="muted small">
+                  {f.unit ? `Best guess: ${unitLabel(f.unit)} · ` : ''}
+                  {unrelated(f) ? <span className="away-tag">{f.reason}</span> : f.reason}
+                </span>
               </span>
             </Link>
-            <button className="btn small" onClick={() => setMoving(f)}>Place</button>
+            <div className="row-actions">
+              <button className="btn small" onClick={() => setMoving(f)}>Place</button>
+              <button className={`btn small ${unrelated(f) ? 'danger' : 'ghost'}`} onClick={() => remove(f)}>Remove</button>
+            </div>
           </div>
         ))}
       </div>
@@ -214,6 +256,28 @@ export function SortPage() {
             </div>
           ))}
         </div>
+      )}
+      {lib.removed.length > 0 && (
+        <>
+          <h2>Removed</h2>
+          <p className="muted small">{lib.removed.length} file{lib.removed.length === 1 ? '' : 's'} you took out of Tayad. They're still on your device.</p>
+          <button className="btn small" onClick={() => setShowRemoved((s) => !s)}>{showRemoved ? 'Hide list' : 'Show list'}</button>
+          {showRemoved && (
+            <div className="file-list" style={{ marginTop: 10 }}>
+              {lib.removed.sort(byTitle).map((f) => (
+                <div key={f.id} className="file-row">
+                  <span className="file-main">
+                    <span className={`ext ext-${f.ext}`}>{f.ext.toUpperCase().slice(0, 4)}</span>
+                    <span className="file-text">
+                      <strong>{f.file_name}</strong>
+                    </span>
+                  </span>
+                  <button className="btn small" onClick={() => lib.restore(f.id)}>Put back</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   );

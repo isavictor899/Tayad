@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { thisDevice } from './lib/device';
 import { listFolders } from './lib/files';
-import { loadLibrary, localIndex, scan, type Copy, type Device, type LibFile, type Progress, type ScanProgress } from './lib/library';
+import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeSyncStatus, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
+import { isApp } from './lib/native';
+import { supabase } from './lib/supabase';
+import { App as CapApp } from '@capacitor/app';
 import { CONFIDENT } from './lib/sorter';
 
 export interface LibraryState {
@@ -16,10 +19,15 @@ export interface LibraryState {
   /** Files whose bytes this device can read right now (after a scan this session). */
   indexed: boolean;
   scanning: ScanProgress | null;
-  lastScan: { added: number; found: number; folders: number } | null;
+  lastScan: ScanResult | null;
   hasFolders: boolean | null;
   reload: () => Promise<void>;
   rescan: () => Promise<void>;
+  /** Read 3 pages of everything in To sort again. */
+  lookDeeper: () => Promise<number>;
+  remove: (id: string) => Promise<void>;
+  restore: (id: string) => Promise<void>;
+  removed: LibFile[];
   /** Is the file on this device? */
   here: (f: LibFile) => boolean;
   /** Names of other devices that have it. */
@@ -75,12 +83,36 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       const folders = await listFolders();
       setHasFolders(folders.length > 0);
       if (!folders.some((f) => !f.needsPermission)) return;
-      const r = await scan(filesRef.current, (p) => {
-        setScanning(p);
-        if (p.phase === 'sorting' || p.phase === 'saving' || p.phase === 'done') setIndexed(true);
-      });
-      setLastScan(r);
+      if (isApp) {
+        // The phone sorts in the background (it keeps going if the app is closed); here we just watch it.
+        await loadNativeIndex().catch(() => {});
+        setIndexed(true);
+        const since = Date.now();
+        await startNativeSync();
+        let seenRunning = false;
+        for (;;) {
+          const st = await nativeSyncStatus();
+          if (st.running) {
+            seenRunning = true;
+            setScanning({ phase: st.phase === 'idle' || st.phase === 'done' ? 'listing' : st.phase, done: st.done, total: st.total, folder: st.folder });
+          } else if (seenRunning || st.finishedAt >= since || Date.now() - since > 15_000) {
+            setLastScan({ added: st.added, found: st.found, folders: folders.length, resorted: st.resorted, error: st.error });
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        await loadNativeIndex().catch(() => {});
+      } else {
+        const r = await scan(filesRef.current, (p) => {
+          setScanning(p);
+          if (p.phase === 'sorting' || p.phase === 'saving' || p.phase === 'done') setIndexed(true);
+        });
+        setLastScan(r);
+      }
       await reload();
+      setIndexed(true);
+      // Then read the first pages of files the names didn't explain (only new ones each time).
+      await deepSort(filesRef.current, setScanning, { onUpdate: (id, patch) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f))) });
     } catch (e) {
       setError(e);
     } finally {
@@ -90,9 +122,49 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }, [reload]);
 
+  const lookDeeper = useCallback(async () => {
+    if (scanningRef.current) return 0;
+    scanningRef.current = true;
+    try {
+      if (isApp) await loadNativeIndex().catch(() => {});
+      const n = await deepSort(filesRef.current, setScanning, { force: true, onUpdate: (id, patch) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f))) });
+      await reload();
+      return n;
+    } finally {
+      scanningRef.current = false;
+      setScanning(null);
+    }
+  }, [reload]);
+
+  const remove = useCallback(async (id: string) => {
+    await removeFromApp(id);
+    setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED } : f)));
+  }, []);
+  const restore = useCallback(async (id: string) => {
+    const { error } = await supabase.from('tayad_files').update({ section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' }).eq('id', id);
+    if (error) throw new Error(error.message);
+    setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' } : f)));
+  }, []);
+
   useEffect(() => {
     reload().then(() => rescan());
   }, [reload, rescan]);
+
+  // Keep looking for new files: on the phone each time the app comes back (plus every 15 minutes in the
+  // background), on the laptop every 3 minutes while Tayad is open.
+  useEffect(() => {
+    if (isApp) {
+      const sub = CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          supabase.auth.startAutoRefresh();
+          void rescan();
+        } else supabase.auth.stopAutoRefresh();
+      });
+      return () => void sub.then((x) => x.remove());
+    }
+    const t = window.setInterval(() => document.visibilityState === 'visible' && void rescan(), 3 * 60_000);
+    return () => window.clearInterval(t);
+  }, [rescan]);
 
   const value = useMemo<LibraryState>(() => {
     const byId = new Map(files.map((f) => [f.id, f]));
@@ -114,6 +186,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       hasFolders,
       reload,
       rescan,
+      lookDeeper,
+      remove,
+      restore,
+      removed: files.filter((f) => f.reason === REMOVED),
       here: (f) => localIndex.has(f.fingerprint) || (copiesOf.get(f.id) ?? []).some((c) => c.device_id === deviceId),
       elsewhere: (f) => [...new Set((copiesOf.get(f.id) ?? []).filter((c) => c.device_id !== deviceId).map((c) => deviceName.get(c.device_id) ?? 'another device'))],
       toSort: files.filter((f) => f.section !== 'skip' && !f.user_filed && (f.confidence < CONFIDENT || (f.section === 'notes' && !f.unit))),
@@ -126,7 +202,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           return next;
         }),
     };
-  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan]);
+  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan, lookDeeper, remove, restore]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

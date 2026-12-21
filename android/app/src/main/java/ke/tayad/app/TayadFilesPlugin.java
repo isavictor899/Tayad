@@ -1,6 +1,8 @@
 package ke.tayad.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.UriPermission;
@@ -23,6 +25,8 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayDeque;
+import java.util.Iterator;
+import org.json.JSONObject;
 
 /**
  * Lets Tayad read the notes folders the person picks, in place, without copying them.
@@ -34,6 +38,97 @@ public class TayadFilesPlugin extends Plugin {
 
     private static final int MAX_FILES = 20000;
     private static final int MAX_CHUNK = 8 * 1024 * 1024;
+
+    @Override
+    public void load() {
+        // Keep the every-15-minutes background sort going once the app has been set up.
+        if (Cloud.from(getContext()) != null) SyncWorker.schedulePeriodic(getContext());
+    }
+
+    // ---- sign-in storage shared with the background sync (used by supabase-js on the phone) ----
+
+    private SharedPreferences auth() {
+        return getContext().getSharedPreferences(Cloud.AUTH, Context.MODE_PRIVATE);
+    }
+
+    @PluginMethod
+    public void authGet(PluginCall call) {
+        JSObject ret = new JSObject();
+        String v = auth().getString(call.getString("key", ""), null);
+        ret.put("value", v);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void authSet(PluginCall call) {
+        auth().edit().putString(call.getString("key", ""), call.getString("value", "")).commit();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void authRemove(PluginCall call) {
+        auth().edit().remove(call.getString("key", "")).commit();
+        call.resolve();
+    }
+
+    // ---- background sync ----
+
+    /** Where to sync: { url, key, storageKey, deviceId }. */
+    @PluginMethod
+    public void configure(PluginCall call) {
+        getContext().getSharedPreferences(Cloud.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("url", call.getString("url"))
+            .putString("key", call.getString("key"))
+            .putString("storageKey", call.getString("storageKey"))
+            .putString("deviceId", call.getString("deviceId"))
+            .commit();
+        SyncWorker.schedulePeriodic(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void syncNow(PluginCall call) {
+        SyncWorker.runNow(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void syncStatus(PluginCall call) {
+        try {
+            call.resolve(JSObject.fromJSONObject(new SyncStatus(getContext()).toJson()));
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** Files on this phone that Tayad has recognised: [{ fp, uri, path, size }]. */
+    @PluginMethod
+    public void localIndex(PluginCall call) {
+        execute(() -> {
+            JSONObject cache = NotesIndex.loadCache(getContext());
+            JSArray out = new JSArray();
+            for (Iterator<String> it = cache.keys(); it.hasNext(); ) {
+                String uri = it.next();
+                JSONObject c = cache.optJSONObject(uri);
+                if (c == null) continue;
+                JSObject o = new JSObject();
+                o.put("uri", uri);
+                o.put("fp", c.optString("fp"));
+                o.put("path", c.optString("path"));
+                o.put("size", c.optLong("size"));
+                out.put(o);
+            }
+            JSObject ret = new JSObject();
+            ret.put("files", out);
+            call.resolve(ret);
+        });
+    }
+
+    @Override
+    public void handleOnDestroy() {
+        // Closing the app: make sure what was started gets finished in the background.
+        if (Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
+    }
 
     /** Opens Android's folder picker. Returns { uri, name }. */
     @PluginMethod
@@ -61,6 +156,7 @@ public class TayadFilesPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("uri", tree.toString());
         ret.put("name", displayName(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))));
+        if (Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
         call.resolve(ret);
     }
 

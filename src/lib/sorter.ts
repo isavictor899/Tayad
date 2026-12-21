@@ -26,20 +26,20 @@ export interface SortResult {
 
 export const CONFIDENT = 0.6;
 
-const NOTE_EXT = new Set(['pdf', 'docx', 'doc', 'pptx', 'ppt', 'txt', 'md', 'rtf', 'odt', 'odp', 'epub']);
-const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'gif', 'bmp']);
-const NEVER_EXT = new Set(['mp4', 'mkv', 'mov', 'avi', 'mp3', 'm4a', 'wav', 'exe', 'msi', 'zip', 'rar', '7z', 'ini', 'tmp', 'lnk', 'apk', 'iso', 'db', 'xls', 'xlsx', 'csv', 'json', 'html', 'js', 'py']);
+export const NOTE_EXT = new Set(['pdf', 'docx', 'doc', 'pptx', 'ppt', 'txt', 'md', 'rtf', 'odt', 'odp', 'epub']);
+export const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'heic', 'gif', 'bmp']);
+export const NEVER_EXT = new Set(['mp4', 'mkv', 'mov', 'avi', 'mp3', 'm4a', 'wav', 'exe', 'msi', 'zip', 'rar', '7z', 'ini', 'tmp', 'lnk', 'apk', 'iso', 'db', 'xls', 'xlsx', 'csv', 'json', 'html', 'js', 'py']);
 
-const SKIP_NAME = [
+export const SKIP_NAME = [
   /^~\$/, /^\./, /^~wrl/i, /desktop\.ini$/i, /thumbs\.db$/i,
   /\bresume\b/i, /\bcv\b/i, /curriculum vitae/i, /fee structure/i, /\breceipt\b/i, /\binvoice\b/i,
   /^screenshot/i, /tiktok/i, /whatsapp image/i, /\bcaptures?\//i,
   /python for data/i, /o'reilly/i, /portfolio/i, /chat seller/i, /google chrome/i, /- word \d{4}/i,
 ];
 
-const PAST_PAPER = /(\bpast ?papers?\b|\bpps?\b|\bpp\d|\bcats?\b|\bcat ?\d|\bcat ?i+\b|\bexams?\b|\bend ?(of ?)?(term|sem|semester|year)\b|\bmcqs?\b|_mcqs|mcqs_|\bsaqs?\b|\bemqs?\b|\bself[- ]assessment\b|\brevision questions\b|\bquiz\b|\bmock\b|\bsupp\b|\bsupplementary\b|\bmarking scheme\b|\bquestions?\b.*\banswers?\b|\bans\b)/i;
+export const PAST_PAPER = /(\bpast ?papers?\b|\bpps?\b|\bpp\d|\bcats?\b|\bcat ?\d|\bcat ?i+\b|\bexams?\b|\bend ?(of ?)?(term|sem|semester|year)\b|\bmcqs?\b|_mcqs|mcqs_|\bsaqs?\b|\bemqs?\b|\bself[- ]assessment\b|\brevision questions\b|\bquiz\b|\bmock\b|\bsupp\b|\bsupplementary\b|\bmarking scheme\b|\bquestions?\b.*\banswers?\b|\bans\b)/i;
 
-const TEXTBOOK =
+export const TEXTBOOK =
   /(davidson|harrison|kumar and clark|kumar & clark|nelson|bailey|love'?s short practice|srb|miller'?s|orthobullets|dutta|ten teachers|10 teachers|katzung|lippincott|hutchison|guyton|robbins|oxford handbook|textbook|manual of|principles and practice|essentials of|short practice of|illustrated reviews|clinical medicine, \d|\bedition\b|\d+(st|nd|rd|th) ed\b|pdfdrive|medicalstudyzone)/i;
 
 /** Lower-case words of a path or text, with separators turned into spaces, ready for matching. */
@@ -101,8 +101,8 @@ function rotationFromFolders(folders: string[]): { rot: Rotation; unit?: Unit; f
 }
 
 /** Folder hints for the shelves themselves. */
-const FOLDER_PAPERS = /(past ?papers?|\bpps?\b|\bcats?\b|exams?|revision)/i;
-const FOLDER_CLINICALS = /(clinicals?|clerkship|clerking|clinical methods|osce)/i;
+export const FOLDER_PAPERS = /(past ?papers?|\bpps?\b|\bcats?\b|exams?|revision)/i;
+export const FOLDER_CLINICALS = /(clinicals?|clerkship|clerking|clinical methods|osce)/i;
 
 export function sortFile(input: SortInput): SortResult {
   const parts = input.path.split('/').filter(Boolean);
@@ -110,7 +110,7 @@ export function sortFile(input: SortInput): SortResult {
   const folders = parts;
   const ext = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
   const name = normalise(fileName);
-  const text = input.text ? normalise(input.text.slice(0, 4000)) : '';
+  const text = input.text ? normalise(input.text.slice(0, 8000)) : '';
   const full = input.path;
 
   // 1. Things that are not notes.

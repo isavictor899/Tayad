@@ -139,7 +139,9 @@ export function ScanBanner() {
           ? `Sorting new files… ${scanning.done} of ${scanning.total}`
           : scanning.phase === 'saving'
             ? 'Saving…'
-            : 'Done';
+            : scanning.phase === 'deep'
+              ? `Reading first pages of unclear files… ${scanning.done} of ${scanning.total}`
+              : 'Done';
   return (
     <div className="card banner">
       <span className="spinner" />

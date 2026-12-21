@@ -5,6 +5,7 @@ import { MIME, readerFor, type FileReader } from '../lib/files';
 import { openWithOtherApp } from '../lib/files/android';
 import { localIndex, logReading, setStatus } from '../lib/library';
 import { isApp } from '../lib/native';
+import { supabase } from '../lib/supabase';
 import { unitLabel } from '../lib/units';
 import { DocxView } from '../components/viewer/DocxView';
 import { ImageView } from '../components/viewer/ImageView';
@@ -82,6 +83,12 @@ export function ReaderPage() {
   }, [f?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPage = useCallback((page: number, total: number) => setPos({ page, total }), []);
+  // First time a PDF or slides open: remember how many pages it has.
+  useEffect(() => {
+    if (!f || !pos.total || f.pages || f.ext === 'docx') return;
+    lib.patchFile(f.id, { pages: pos.total });
+    void supabase.from('tayad_files').update({ pages: pos.total }).eq('id', f.id);
+  }, [f?.id, pos.total]); // eslint-disable-line react-hooks/exhaustive-deps
   const onError = useCallback((e: unknown) => setProblem(e instanceof Error ? e.message : String(e)), []);
   const toggleNight = () => {
     setNight((n) => {

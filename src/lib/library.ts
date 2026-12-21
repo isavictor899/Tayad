@@ -3,8 +3,10 @@ import { get, set } from 'idb-keyval';
 import { thisDevice } from './device';
 import { fingerprint, listFiles, listFolders, readerFor, type LocalFile } from './files';
 import { firstText } from './firstText';
+import { TayadFiles } from './files/android';
+import { withTimeout } from './timeout';
 import { CONFIDENT, sortFile, type FileKind } from './sorter';
-import { supabase } from './supabase';
+import { STORAGE_KEY, SUPABASE_KEY, SUPABASE_URL, supabase } from './supabase';
 import type { ClinicalKind, Section } from './units';
 
 export interface LibFile {
@@ -91,27 +93,65 @@ type CacheEntry = { size: number; modified: number; fp: string };
 const CACHE = 'tayad-scan-cache';
 
 export interface ScanProgress {
-  phase: 'listing' | 'reading' | 'sorting' | 'saving' | 'done';
+  phase: 'listing' | 'reading' | 'sorting' | 'saving' | 'deep' | 'done';
   done: number;
   total: number;
   folder?: string;
 }
+export interface ScanResult {
+  added: number;
+  found: number;
+  folders: number;
+  resorted: number;
+  error?: string;
+}
 
-/** Local files on this device, by fingerprint (filled by the last scan). */
+/** Local files on this device, by fingerprint. */
 export const localIndex = new Map<string, LocalFile>();
 
+/** Path inside the picked folder, without the folder's own name (what the sorter expects). */
+export const relPath = (lf: { path: string; name: string }) => lf.path.split('/').slice(1).join('/') || lf.name;
+const deepest = <T extends { path: string }>(list: T[]) => [...list].sort((a, b) => b.path.split('/').length - a.path.split('/').length)[0];
+const extOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
+
+function rowFor(fp: string, lf: LocalFile): Omit<LibFile, 'id' | 'created_at'> {
+  const r = sortFile({ path: relPath(lf), size: lf.size });
+  return {
+    fingerprint: fp,
+    title: cleanTitle(lf.name),
+    file_name: lf.name,
+    ext: extOf(lf.name),
+    size: lf.size,
+    section: r.section,
+    unit: r.unit,
+    clinical: r.clinical ?? null,
+    kind: r.kind,
+    confidence: r.confidence,
+    reason: r.reason,
+    user_filed: false,
+    pages: null,
+  };
+}
+
 /**
- * Looks through every connected folder on this device, recognises each file, sorts the new ones,
- * and records which files this device has. Your own filing is never overwritten.
+ * Laptop (and phones without the background sort): looks through the connected folders, recognises
+ * each file, sorts new ones by folder and name, and saves every 40 files, so stopping half-way loses
+ * almost nothing. Reading first pages of unclear files is a separate, later step (deepSort).
  */
-export async function scan(known: LibFile[], onProgress: (p: ScanProgress) => void): Promise<{ added: number; found: number; folders: number }> {
+export async function scan(known: LibFile[], onProgress: (p: ScanProgress) => void): Promise<ScanResult> {
   const device = await thisDevice();
   const folders = (await listFolders()).filter((f) => !f.needsPermission);
   const found: LocalFile[] = [];
+  let allListed = true;
   for (const f of folders) {
     onProgress({ phase: 'listing', done: found.length, total: 0, folder: f.name });
-    const files = await listFiles(f, (n) => onProgress({ phase: 'listing', done: found.length + n, total: 0, folder: f.name }));
-    found.push(...files.filter((x) => !SKIP_ENTIRELY.test(x.name) && x.size > 0));
+    try {
+      const files = await listFiles(f, (n) => onProgress({ phase: 'listing', done: found.length + n, total: 0, folder: f.name }));
+      if (!files.length) allListed = false;
+      found.push(...files.filter((x) => !SKIP_ENTIRELY.test(x.name) && x.size > 0));
+    } catch {
+      allListed = false;
+    }
   }
 
   let cache: Record<string, CacheEntry> = {};
@@ -123,93 +163,174 @@ export async function scan(known: LibFile[], onProgress: (p: ScanProgress) => vo
   const fresh: Record<string, CacheEntry> = {};
   const byFp = new Map<string, LocalFile[]>();
   let i = 0;
+  let computed = 0;
   for (const lf of found) {
-    onProgress({ phase: 'reading', done: i++, total: found.length });
+    if (i++ % 10 === 0) onProgress({ phase: 'reading', done: i, total: found.length });
     const key = `${lf.folderId}|${lf.path}`;
     const c = cache[key];
     let fp = c && c.size === lf.size && c.modified === lf.modified ? c.fp : '';
     if (!fp) {
       try {
-        fp = await fingerprint(await readerFor(lf.ref, lf.size));
+        fp = await withTimeout(readerFor(lf.ref, lf.size).then(fingerprint), 15_000, 'Reading a file');
       } catch {
-        continue; // unreadable (moved or locked): try again next time
+        continue; // unreadable or locked: try again next time
       }
+      if (++computed % 100 === 0) await set(CACHE, { ...cache, ...fresh }).catch(() => {});
     }
     fresh[key] = { size: lf.size, modified: lf.modified, fp };
     byFp.set(fp, [...(byFp.get(fp) ?? []), lf]);
   }
-  try {
-    await set(CACHE, fresh);
-  } catch {
-    /* storage full */
-  }
-
+  await set(CACHE, fresh).catch(() => {});
   localIndex.clear();
-  for (const [fp, list] of byFp) localIndex.set(fp, list[0]);
+  for (const [fp, list] of byFp) localIndex.set(fp, deepest(list));
 
-  // New files: sort by name and folder; read the first page only when the name isn't enough.
   const knownFp = new Map(known.map((k) => [k.fingerprint, k]));
-  const newFps = [...byFp.keys()].filter((fp) => !knownFp.has(fp));
-  const rows: Omit<LibFile, 'id' | 'created_at'>[] = [];
-  let j = 0;
-  for (const fp of newFps) {
-    onProgress({ phase: 'sorting', done: j++, total: newFps.length });
-    const copies = byFp.get(fp)!;
-    // Prefer the copy in the most telling folder (deepest path).
-    const lf = [...copies].sort((a, b) => b.path.split('/').length - a.path.split('/').length)[0];
-    const ext = lf.name.includes('.') ? lf.name.split('.').pop()!.toLowerCase() : '';
-    const relPath = lf.path.split('/').slice(1).join('/') || lf.name; // drop the connected folder's own name
-    let r = sortFile({ path: relPath, size: lf.size });
-    let pages: number | null = null;
-    if (r.section !== 'skip' && (r.confidence < CONFIDENT || ext === 'pdf') && ['pdf', 'docx', 'pptx'].includes(ext)) {
-      const t = await firstText(ext, await readerFor(lf.ref, lf.size));
-      pages = t.pages ?? null;
-      if (r.confidence < CONFIDENT && t.text.trim()) r = sortFile({ path: relPath, size: lf.size, text: t.text, pages: t.pages });
-      else if (t.pages) r = sortFile({ path: relPath, size: lf.size, pages: t.pages });
+  const idByFp = new Map(known.map((k) => [k.fingerprint, k.id]));
+  const saveCopies = async (fps: string[]) => {
+    const rows: Copy[] = [];
+    for (const fp of fps) {
+      const id = idByFp.get(fp);
+      if (id) for (const lf of byFp.get(fp)!) rows.push({ file_id: id, device_id: device.id, path: lf.path });
     }
-    rows.push({
-      fingerprint: fp,
-      title: cleanTitle(lf.name),
-      file_name: lf.name,
-      ext,
-      size: lf.size,
-      section: r.section,
-      unit: r.unit,
-      clinical: r.clinical ?? null,
-      kind: r.kind,
-      confidence: r.confidence,
-      reason: r.reason,
-      user_filed: false,
-      pages,
-    });
+    if (rows.length) check(await supabase.from('tayad_file_copies').upsert(rows.map((r) => ({ ...r, seen_at: new Date().toISOString() })), { onConflict: 'file_id,device_id,path' }));
+  };
+
+  // New files: sorted by folder and name (instant), saved 40 at a time.
+  const newFps = [...byFp.keys()].filter((fp) => !knownFp.has(fp));
+  let added = 0;
+  for (let k = 0; k < newFps.length; k += 40) {
+    const chunk = newFps.slice(k, k + 40);
+    const rows = chunk.map((fp) => rowFor(fp, deepest(byFp.get(fp)!)));
+    const inserted = check(await supabase.from('tayad_files').upsert(rows, { onConflict: 'user_id,fingerprint', ignoreDuplicates: true }).select('id, fingerprint')) as { id: string; fingerprint: string }[];
+    for (const r of inserted) idByFp.set(r.fingerprint, r.id);
+    added += inserted.length;
+    const missing = chunk.filter((fp) => !idByFp.has(fp));
+    if (missing.length) {
+      const got = check(await supabase.from('tayad_files').select('id, fingerprint').in('fingerprint', missing)) as { id: string; fingerprint: string }[];
+      for (const g of got) idByFp.set(g.fingerprint, g.id);
+    }
+    await saveCopies(chunk);
+    onProgress({ phase: 'sorting', done: Math.min(k + 40, newFps.length), total: newFps.length });
   }
 
-  onProgress({ phase: 'saving', done: 0, total: rows.length });
-  const inserted: LibFile[] = [];
-  for (let k = 0; k < rows.length; k += 200) {
-    inserted.push(...(check(await supabase.from('tayad_files').upsert(rows.slice(k, k + 200), { onConflict: 'user_id,fingerprint', ignoreDuplicates: true }).select()) as LibFile[]));
-    onProgress({ phase: 'saving', done: Math.min(k + 200, rows.length), total: rows.length });
+  // Files sorted before the rules improved (e.g. Radiology added) move to their better shelf.
+  // Never anything you filed yourself, or anything sorted from its first pages.
+  let resorted = 0;
+  for (const [fp, list] of byFp) {
+    const k = knownFp.get(fp);
+    if (!k || k.user_filed || k.reason?.startsWith('First page')) continue;
+    const r = sortFile({ path: relPath(deepest(list)), size: k.size, pages: k.pages ?? undefined });
+    if (r.section === k.section && r.unit === k.unit && (r.clinical ?? null) === k.clinical && r.kind === k.kind) continue;
+    check(await supabase.from('tayad_files').update({ section: r.section, unit: r.unit, clinical: r.clinical ?? null, kind: r.kind, confidence: r.confidence, reason: r.reason, updated_at: new Date().toISOString() }).eq('id', k.id).eq('user_filed', false));
+    resorted++;
   }
 
   // Which files this device has, and where.
-  const idByFp = new Map<string, string>([...known.map((k) => [k.fingerprint, k.id] as [string, string]), ...inserted.map((k) => [k.fingerprint, k.id] as [string, string])]);
-  // Another device may have added some of the same files a moment ago.
-  const missing = newFps.filter((fp) => !idByFp.has(fp));
-  for (let k = 0; k < missing.length; k += 200) {
-    const got = check(await supabase.from('tayad_files').select('id, fingerprint').in('fingerprint', missing.slice(k, k + 200))) as { id: string; fingerprint: string }[];
-    for (const g of got) idByFp.set(g.fingerprint, g.id);
+  const knownHere = [...byFp.keys()].filter((fp) => knownFp.has(fp));
+  for (let k = 0; k < knownHere.length; k += 400) await saveCopies(knownHere.slice(k, k + 400));
+  if (allListed) {
+    const here = new Set<string>();
+    for (const [fp, list] of byFp) for (const lf of list) here.add(`${idByFp.get(fp)}|${lf.path}`);
+    const mine = (await all<Copy>('tayad_file_copies', 'file_id, device_id, path')).filter((c) => c.device_id === device.id);
+    for (const c of mine) if (!here.has(`${c.file_id}|${c.path}`)) check(await supabase.from('tayad_file_copies').delete().eq('device_id', device.id).eq('file_id', c.file_id).eq('path', c.path));
   }
-  const copyRows: Copy[] = [];
-  for (const [fp, list] of byFp) {
-    const id = idByFp.get(fp);
-    if (id) for (const lf of list) copyRows.push({ file_id: id, device_id: device.id, path: lf.path });
-  }
-  check(await supabase.from('tayad_file_copies').delete().eq('device_id', device.id));
-  for (let k = 0; k < copyRows.length; k += 500) check(await supabase.from('tayad_file_copies').insert(copyRows.slice(k, k + 500)));
 
   onProgress({ phase: 'done', done: found.length, total: found.length });
-  return { added: inserted.length, found: byFp.size, folders: folders.length };
+  return { added, found: byFp.size, folders: folders.length, resorted };
 }
+
+/** Phone: fills the local index from the background sort's list of recognised files. */
+export async function loadNativeIndex() {
+  const { files } = await TayadFiles.localIndex();
+  localIndex.clear();
+  const byFp = new Map<string, LocalFile[]>();
+  for (const f of files) {
+    if (!f.fp) continue;
+    const name = f.path.split('/').pop() ?? f.path;
+    byFp.set(f.fp, [...(byFp.get(f.fp) ?? []), { folderId: '', path: f.path, name, size: f.size, modified: 0, ref: f.uri }]);
+  }
+  for (const [fp, list] of byFp) localIndex.set(fp, deepest(list));
+}
+
+/** Phone: hands Tayad's address and this phone's id to the background sort, then runs it. */
+export async function startNativeSync(): Promise<void> {
+  const device = await thisDevice();
+  await TayadFiles.configure({ url: SUPABASE_URL, key: SUPABASE_KEY, storageKey: STORAGE_KEY, deviceId: device.id });
+  await TayadFiles.syncNow();
+}
+export const nativeSyncStatus = () => TayadFiles.syncStatus();
+
+const TRIED = 'tayad-deep-tried';
+const READABLE = ['pdf', 'docx', 'pptx', 'txt', 'md'];
+
+/**
+ * Reads the first pages of files Tayad isn't sure about and sorts them again by what they say.
+ * `force` (the "Look deeper" button) re-reads everything in To sort, 3 pages each, even if tried before.
+ */
+export async function deepSort(files: LibFile[], onProgress: (p: ScanProgress) => void, opts: { force?: boolean; onUpdate?: (id: string, patch: Partial<LibFile>) => void } = {}): Promise<number> {
+  let tried = new Set<string>();
+  try {
+    tried = new Set(((await get(TRIED)) as string[] | undefined) ?? []);
+  } catch {
+    /* none */
+  }
+  const todo = files.filter(
+    (f) =>
+      !f.user_filed &&
+      f.section !== 'skip' &&
+      (f.confidence < CONFIDENT || (f.section === 'notes' && !f.unit)) &&
+      READABLE.includes(f.ext) &&
+      localIndex.has(f.fingerprint) &&
+      (opts.force || !tried.has(f.fingerprint)) &&
+      !(f.ext === 'pptx' && f.size > 60e6) &&
+      !(f.ext === 'docx' && f.size > 25e6),
+  );
+  let improved = 0;
+  for (let i = 0; i < todo.length; i++) {
+    const f = todo[i];
+    onProgress({ phase: 'deep', done: i, total: todo.length });
+    const lf = localIndex.get(f.fingerprint)!;
+    let patch: Partial<LibFile> | null = null;
+    try {
+      const t = await withTimeout(readerFor(lf.ref, lf.size).then((r) => firstText(f.ext, r, opts.force ? 3 : 2)), 30_000, 'Reading the first pages');
+      const words = t.text.replace(/\s+/g, ' ').trim();
+      if (!words) {
+        patch = { reason: 'No readable text in the first pages (a scan or photo?)', pages: t.pages ?? f.pages };
+      } else {
+        const r = sortFile({ path: relPath(lf), size: f.size, text: words, pages: t.pages });
+        if (r.unit || r.section !== 'notes') {
+          if (r.confidence >= f.confidence) {
+            patch = { section: r.section, unit: r.unit, clinical: r.clinical ?? null, kind: r.kind, confidence: r.confidence, reason: r.reason, pages: t.pages ?? f.pages };
+            if (r.confidence >= CONFIDENT) improved++;
+          }
+        } else {
+          patch = { reason: 'First pages don’t match any unit: may not be study notes', pages: t.pages ?? f.pages };
+        }
+      }
+    } catch (e) {
+      patch = { reason: e instanceof Error && /too long/.test(e.message) ? 'Too slow to read; open it to check' : 'Could not read this file' };
+    }
+    tried.add(f.fingerprint);
+    if (patch) {
+      try {
+        check(await supabase.from('tayad_files').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', f.id).eq('user_filed', false));
+        opts.onUpdate?.(f.id, patch);
+      } catch {
+        /* next time */
+      }
+    }
+    if (i % 5 === 4) await set(TRIED, [...tried]).catch(() => {});
+  }
+  await set(TRIED, [...tried]).catch(() => {});
+  onProgress({ phase: 'done', done: todo.length, total: todo.length });
+  return improved;
+}
+
+/** Takes a file out of Tayad for good. The file itself stays where it is. */
+export async function removeFromApp(id: string) {
+  check(await supabase.from('tayad_files').update({ section: 'skip', unit: null, clinical: null, user_filed: true, confidence: 1, reason: REMOVED, updated_at: new Date().toISOString() }).eq('id', id));
+}
+export const REMOVED = 'Removed by you';
 
 export async function refile(id: string, patch: Partial<Pick<LibFile, 'section' | 'unit' | 'clinical' | 'kind' | 'title'>>) {
   check(await supabase.from('tayad_files').update({ ...patch, user_filed: true, confidence: 1, updated_at: new Date().toISOString() }).eq('id', id));

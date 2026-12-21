@@ -236,3 +236,8 @@ h3 { font-size: 16px; letter-spacing: -0.2px; }
   .balance-row { grid-template-columns: 96px 1fr 50px; }
   .file-text strong { font-size: 14.5px; }
 }
+
+.row-actions { display: flex; gap: 6px; flex: none; }
+.btn.danger { background: #e5484d; color: #fff; border-color: transparent; }
+.btn.ghost { background: transparent; }
+@media (max-width: 520px) { .row-actions { flex-direction: column; } }

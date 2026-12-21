@@ -91,11 +91,14 @@ export function FoldersPage() {
           </button>
         </div>
         {!isApp && !canRememberFolders() && <p className="small muted" style={{ margin: 0 }}>This browser can't remember folders. Use Chrome or Edge so Tayad finds your notes every time.</p>}
-        {isApp && <p className="small muted" style={{ margin: 0 }}>Tip: also add the folder X Beam saves into, so books you send from the laptop show up here automatically.</p>}
+        {isApp && <p className="small muted" style={{ margin: 0 }}>Sorting keeps going in the background, even with Tayad closed, and Tayad checks these folders for new files every 15 minutes. Tip: add the folder X Beam saves into, so books you send from the laptop show up by themselves.</p>}
+        {!isApp && <p className="small muted" style={{ margin: 0 }}>While Tayad is open it checks these folders for new files every 3 minutes.</p>}
+        {lib.lastScan?.error && <p className="small" style={{ margin: 0 }}>Last run stopped: {lib.lastScan.error}</p>}
         {lib.lastScan && (
           <p className="small muted" style={{ margin: 0 }}>
             Last look: {lib.lastScan.found} different files in {lib.lastScan.folders} folder{lib.lastScan.folders === 1 ? '' : 's'}
-            {lib.lastScan.added ? `, ${lib.lastScan.added} new` : ''}. Copies of the same file count once.
+            {lib.lastScan.added ? `, ${lib.lastScan.added} new` : ''}
+            {lib.lastScan.resorted ? `, ${lib.lastScan.resorted} moved to a better shelf` : ''}. Copies of the same file count once.
           </p>
         )}
       </section>

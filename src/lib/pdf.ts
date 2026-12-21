@@ -2,10 +2,10 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { FileReader } from './files';
 
-type PdfJs = typeof import('pdfjs-dist');
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 let lib: Promise<PdfJs> | null = null;
 export function pdfjs(): Promise<PdfJs> {
-  lib ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([m, w]) => {
+  lib ??= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([m, w]) => {
     m.GlobalWorkerOptions.workerSrc = w.default;
     return m;
   });

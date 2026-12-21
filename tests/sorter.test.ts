@@ -89,3 +89,16 @@ describe('sorting real notes', () => {
     expect(r.confidence).toBeGreaterThanOrEqual(CONFIDENT);
   });
 });
+
+describe('radiology', () => {
+  it.each([
+    ['SURGERY/RADIOLOGY/Chest X-ray interpretation.pptx', 'special.radio'],
+    ['special units/radiology/Basics of CT and MRI.pdf', 'special.radio'],
+    ['Abdominal ultrasound.pptx', 'special.radio'],
+    ['RADIOLOGY NOTES.docx', 'special.radio'],
+  ])('%s', (path, unit) => {
+    const r = sortFile({ path, size: 2e6 });
+    expect(r.unit).toBe(unit);
+    expect(r.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+  });
+});

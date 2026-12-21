@@ -225,6 +225,12 @@ export const ROTATIONS: Rotation[] = [
         keys: ['ventilat', 'oxygen therapy'],
       },
       {
+        id: 'special.radio',
+        name: 'Radiology',
+        strong: ['radiology', 'radiological', 'radiologic', 'radiograph', 'radiography', 'x-ray', 'x ray', 'xray', 'xrays', 'cxr', 'chest x', 'ct scan', 'ct-scan', 'computed tomography', 'mri', 'magnetic resonance', 'ultrasound', 'ultrasonography', 'sonography', 'usg', 'imaging', 'fluoroscopy', 'mammogra', 'contrast studies', 'barium', 'ivu', 'hsg', 'interventional radiology', 'nuclear medicine', 'radiation protection', 'radiation safety'],
+        keys: ['scan', 'scans', 'radio', 'film', 'films'],
+      },
+      {
         id: 'special.derm',
         name: 'Dermatology',
         strong: ['dermatology', 'dermatitis', 'dermatophyt', 'dermatopharmacology', 'eczema', 'psoriasis', 'acne', 'urticaria', 'tinea', 'scabies', 'skin', 'vitiligo', 'pemphig', 'impetigo'],

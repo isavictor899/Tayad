@@ -17,6 +17,25 @@ interface TayadFilesPlugin {
   listFiles(o: { uri: string }): Promise<{ files: NativeFile[] }>;
   read(o: { uri: string; offset: number; length: number }): Promise<{ data: string; bytesRead: number; size: number }>;
   openWith(o: { uri: string; mime?: string }): Promise<void>;
+  authGet(o: { key: string }): Promise<{ value: string | null }>;
+  authSet(o: { key: string; value: string }): Promise<void>;
+  authRemove(o: { key: string }): Promise<void>;
+  configure(o: { url: string; key: string; storageKey: string; deviceId: string }): Promise<void>;
+  syncNow(): Promise<void>;
+  syncStatus(): Promise<NativeSyncStatus>;
+  localIndex(): Promise<{ files: { uri: string; fp: string; path: string; size: number }[] }>;
+}
+export interface NativeSyncStatus {
+  running: boolean;
+  phase: 'idle' | 'listing' | 'reading' | 'sorting' | 'done';
+  done: number;
+  total: number;
+  folder: string;
+  finishedAt: number;
+  added: number;
+  found: number;
+  resorted: number;
+  error?: string;
 }
 export const TayadFiles = registerPlugin<TayadFilesPlugin>('TayadFiles');
 
