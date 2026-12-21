@@ -27,8 +27,8 @@ async function register(): Promise<{ id: string; name: string }> {
   } catch {
     saved = null;
   }
-  const { data } = await supabase.auth.getUser();
-  const user = data.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user.id;
   if (!user) throw new Error('Not signed in');
   if (saved && saved.user === user) {
     void supabase.from('tayad_devices').update({ last_seen: new Date().toISOString() }).eq('id', saved.id);

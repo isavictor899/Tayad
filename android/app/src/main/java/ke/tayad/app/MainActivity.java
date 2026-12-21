@@ -11,5 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TayadFilesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Stream notes files straight to the viewer (much faster than passing them through the plugin).
+        getBridge().setWebViewClient(new TayadWebViewClient(getBridge()));
     }
 }

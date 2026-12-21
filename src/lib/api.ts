@@ -19,8 +19,8 @@ export async function getSettings(): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(row ?? {}) };
 }
 export async function saveSettings(s: Partial<Settings>) {
-  const { data } = await supabase.auth.getUser();
-  check(await supabase.from('tayad_settings').upsert({ user_id: data.user!.id, ...s, updated_at: new Date().toISOString() }));
+  const { data } = await supabase.auth.getSession();
+  check(await supabase.from('tayad_settings').upsert({ user_id: data.session!.user.id, ...s, updated_at: new Date().toISOString() }));
 }
 
 export const getReminders = async () => check(await supabase.from('tayad_reminders').select('*').order('at_time')) as Reminder[];

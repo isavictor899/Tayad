@@ -57,7 +57,7 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
         const base = page.getViewport({ scale: 1 });
         const ratio = base.height / base.width;
         if (Math.abs(ratio - ratios[n - 1]) > 0.01) slot.style.aspectRatio = `${base.width} / ${base.height}`;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
         const vp = page.getViewport({ scale: (width() / base.width) * dpr });
         const canvas = document.createElement('canvas');
         canvas.width = Math.floor(vp.width);

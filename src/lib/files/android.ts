@@ -59,29 +59,66 @@ export async function listAndroidFiles(folderId: string, folderName: string): Pr
 const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const CHUNK = 4 * 1024 * 1024;
 
+/** The app's own address for a file: Android streams it from the folder, no copying (see FileRoute.java). */
+export const fileUrl = (uri: string) => `/_tayad_file_?u=${encodeURIComponent(uri)}`;
+
+async function readViaPlugin(uri: string, start: number, end: number) {
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (let at = start; at < end; at += CHUNK) {
+    const r = await TayadFiles.read({ uri, offset: at, length: Math.min(CHUNK, end - at) });
+    const bytes = fromBase64(r.data);
+    parts.push(bytes);
+    total += bytes.length;
+    if (bytes.length === 0) break;
+  }
+  if (parts.length === 1) return parts[0];
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) out.set(p, o), (o += p.length);
+  return out;
+}
+
+let streamOk: boolean | null = null; // does this app build have the file route?
+
 export async function androidReader(uri: string, knownSize?: number): Promise<FileReader> {
   let size = knownSize ?? -1;
   if (size < 0) size = (await TayadFiles.read({ uri, offset: 0, length: 1 })).size;
-  const read = async (start: number, end: number) => {
-    const parts: Uint8Array[] = [];
-    let total = 0;
-    for (let at = start; at < end; at += CHUNK) {
-      const r = await TayadFiles.read({ uri, offset: at, length: Math.min(CHUNK, end - at) });
-      const bytes = fromBase64(r.data);
-      parts.push(bytes);
-      total += bytes.length;
-      if (bytes.length === 0) break;
+  const read = async (start: number, end: number): Promise<Uint8Array> => {
+    if (end <= start) return new Uint8Array(0);
+    if (streamOk !== false) {
+      try {
+        const res = await fetch(fileUrl(uri), { headers: { Range: `bytes=${start}-${end - 1}` } });
+        if (res.status === 206 || (res.status === 200 && start === 0)) {
+          streamOk = true;
+          const buf = new Uint8Array(await res.arrayBuffer());
+          return res.status === 200 ? buf.subarray(0, end - start) : buf;
+        }
+        if (streamOk === null) streamOk = false;
+      } catch {
+        if (streamOk === null) streamOk = false;
+      }
     }
-    if (parts.length === 1) return parts[0];
-    const out = new Uint8Array(total);
-    let o = 0;
-    for (const p of parts) out.set(p, o), (o += p.length);
-    return out;
+    return readViaPlugin(uri, start, end);
   };
   return {
     size,
     read,
-    blob: async (type) => new Blob([(await read(0, size)) as BlobPart], { type }),
+    blob: async (type) => {
+      if (streamOk !== false) {
+        try {
+          const res = await fetch(fileUrl(uri));
+          if (res.ok) {
+            streamOk = true;
+            const b = await res.blob();
+            return type ? new Blob([b], { type }) : b;
+          }
+        } catch {
+          /* fall back */
+        }
+      }
+      return new Blob([(await readViaPlugin(uri, 0, size)) as BlobPart], { type });
+    },
   };
 }
 

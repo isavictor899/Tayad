@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { get, set } from 'idb-keyval';
 import { thisDevice } from './lib/device';
 import { listFolders } from './lib/files';
 import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeSyncStatus, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
@@ -44,7 +45,17 @@ export const useLibrary = () => {
   return v;
 };
 
-export function LibraryProvider({ children }: { children: ReactNode }) {
+const SNAPSHOT = 'tayad-library';
+interface Snapshot {
+  user: string;
+  deviceId: string;
+  files: LibFile[];
+  copies: Copy[];
+  progress: Progress[];
+  devices: Device[];
+}
+
+export function LibraryProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [files, setFiles] = useState<LibFile[]>([]);
   const [copies, setCopies] = useState<Copy[]>([]);
   const [progress, setProgress] = useState<Map<string, Progress>>(new Map());
@@ -57,23 +68,32 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [lastScan, setLastScan] = useState<LibraryState['lastScan']>(null);
   const [hasFolders, setHasFolders] = useState<boolean | null>(null);
   const filesRef = useRef<LibFile[]>([]);
+  const fresh = useRef(false);
+
+  const apply = useCallback((s: Omit<Snapshot, 'user'>) => {
+    setDeviceId(s.deviceId);
+    filesRef.current = s.files;
+    setFiles(s.files);
+    setCopies(s.copies);
+    setProgress(new Map(s.progress.map((p) => [p.file_id, p])));
+    setDevices(s.devices);
+  }, []);
 
   const reload = useCallback(async () => {
     try {
       const [d, lib] = await Promise.all([thisDevice(), loadLibrary()]);
-      setDeviceId(d.id);
-      filesRef.current = lib.files;
-      setFiles(lib.files);
-      setCopies(lib.copies);
-      setProgress(new Map(lib.progress.map((p) => [p.file_id, p])));
-      setDevices(lib.devices);
+      fresh.current = true;
+      const snap = { deviceId: d.id, ...lib };
+      apply(snap);
       setError(null);
+      void set(SNAPSHOT, { user: userId, ...snap }).catch(() => {});
     } catch (e) {
-      setError(e);
+      // Offline: keep showing the saved library.
+      if (!filesRef.current.length) setError(e);
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [userId, apply]);
 
   const scanningRef = useRef(false);
   const rescan = useCallback(async () => {
@@ -147,9 +167,25 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' } : f)));
   }, []);
 
+  // Start-up: show the library as it was last time straight away, find this phone's files at the same
+  // moment, and fetch the fresh library and look for new files in the background.
   useEffect(() => {
-    reload().then(() => rescan());
-  }, [reload, rescan]);
+    (async () => {
+      const snap = (await get(SNAPSHOT).catch(() => undefined)) as Snapshot | undefined;
+      if (snap && snap.user === userId && !fresh.current) {
+        apply(snap);
+        setLoaded(true);
+      }
+      if (isApp) void loadNativeIndex().then(() => setIndexed(true), () => {});
+      if (snap && snap.user === userId) {
+        void reload();
+        void rescan();
+      } else {
+        await reload();
+        void rescan();
+      }
+    })();
+  }, [userId, apply, reload, rescan]);
 
   // Keep looking for new files: on the phone each time the app comes back (plus every 15 minutes in the
   // background), on the laptop every 3 minutes while Tayad is open.

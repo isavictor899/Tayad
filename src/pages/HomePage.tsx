@@ -9,6 +9,14 @@ import { DAY_NAMES } from '../lib/timetable';
 import { ContinueRow } from '../components/Files';
 import { Bar, Icon } from '../components/ui';
 import './HomePage.css';
+import { get, set } from 'idb-keyval';
+
+const HOME_CACHE = 'tayad-home';
+interface HomeCache {
+  log: Awaited<ReturnType<typeof readingLog>>;
+  classes: ClassRow[];
+  settings: Settings;
+}
 
 export function HomePage() {
   const lib = useLibrary();
@@ -18,9 +26,27 @@ export function HomePage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [query, setQuery] = useState('');
   useEffect(() => {
-    readingLog(28).then((l) => setBal(balance(l, new Date(), 28))).catch(() => {});
-    getClasses().then(setClasses).catch(() => {});
-    getSettings().then(setSettings).catch(() => {});
+    let alive = true;
+    get(HOME_CACHE)
+      .then((c: HomeCache | undefined) => {
+        if (!c || !alive) return;
+        setBal(balance(c.log, new Date(), 28));
+        setClasses(c.classes);
+        setSettings(c.settings);
+      })
+      .catch(() => {});
+    Promise.all([readingLog(28), getClasses(), getSettings()])
+      .then(([log, cls, st]) => {
+        if (!alive) return;
+        setBal(balance(log, new Date(), 28));
+        setClasses(cls);
+        setSettings(st);
+        void set(HOME_CACHE, { log, classes: cls, settings: st }).catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [lib.progress]);
 
   const now = new Date();

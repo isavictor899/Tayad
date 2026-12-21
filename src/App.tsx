@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -9,11 +9,17 @@ import { LibraryProvider, useLibrary } from './library';
 import { Icon, Loading } from './components/ui';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
-import { ClinicalsPage, NotesPage, PapersPage, SearchPage, SortPage, UnitPage } from './pages/ShelfPages';
-import { ReaderPage } from './pages/ReaderPage';
-import { FoldersPage } from './pages/FoldersPage';
-import { SchedulePage } from './pages/SchedulePage';
-import { SettingsPage } from './pages/SettingsPage';
+const shelf = () => import('./pages/ShelfPages');
+const NotesPage = lazy(() => shelf().then((m) => ({ default: m.NotesPage })));
+const UnitPage = lazy(() => shelf().then((m) => ({ default: m.UnitPage })));
+const ClinicalsPage = lazy(() => shelf().then((m) => ({ default: m.ClinicalsPage })));
+const PapersPage = lazy(() => shelf().then((m) => ({ default: m.PapersPage })));
+const SortPage = lazy(() => shelf().then((m) => ({ default: m.SortPage })));
+const SearchPage = lazy(() => shelf().then((m) => ({ default: m.SearchPage })));
+const ReaderPage = lazy(() => import('./pages/ReaderPage').then((m) => ({ default: m.ReaderPage })));
+const FoldersPage = lazy(() => import('./pages/FoldersPage').then((m) => ({ default: m.FoldersPage })));
+const SchedulePage = lazy(() => import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const NAV = [
   { to: '/', label: 'Home', icon: 'home' },
@@ -38,7 +44,7 @@ export function App() {
     );
   if (!session) return <AuthPage />;
   return (
-    <LibraryProvider key={session.user.id}>
+    <LibraryProvider key={session.user.id} userId={session.user.id}>
       <Shell email={session.user.email ?? ''} />
     </LibraryProvider>
   );
@@ -69,9 +75,11 @@ function Shell({ email }: { email: string }) {
 
   if (loc.pathname.startsWith('/read/')) {
     return (
-      <Routes>
-        <Route path="/read/:id" element={<ReaderPage />} />
-      </Routes>
+      <Suspense fallback={<div className="viewer-loading">Opening…</div>}>
+        <Routes>
+          <Route path="/read/:id" element={<ReaderPage />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -114,6 +122,7 @@ function Shell({ email }: { email: string }) {
         {!lib.loaded ? (
           <Loading text="Opening your library…" />
         ) : (
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/notes" element={<NotesPage />} />
@@ -127,6 +136,7 @@ function Shell({ email }: { email: string }) {
             <Route path="/settings" element={<SettingsPage email={email} />} />
             <Route path="*" element={<p className="muted">Page not found.</p>} />
           </Routes>
+          </Suspense>
         )}
         {lib.error ? <div className="notice error" style={{ marginTop: 16 }}>{lib.error instanceof Error ? lib.error.message : String(lib.error)}</div> : null}
       </main>
