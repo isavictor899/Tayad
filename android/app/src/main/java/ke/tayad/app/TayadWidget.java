@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
@@ -98,7 +99,7 @@ public class TayadWidget extends AppWidgetProvider {
             RemoteViews views;
             if (Build.VERSION.SDK_INT >= 31) {
                 Map<SizeF, RemoteViews> sizes = new HashMap<>();
-                sizes.put(new SizeF(220, 100), draw(ctx, now, false));
+                sizes.put(new SizeF(220, 110), draw(ctx, now, false));
                 sizes.put(new SizeF(220, ROOMY), draw(ctx, now, true));
                 views = new RemoteViews(sizes);
             } else {
@@ -162,6 +163,7 @@ public class TayadWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.widget_class_label, label);
         v.setViewVisibility(R.id.widget_class_time, View.VISIBLE);
         v.setTextViewText(R.id.widget_class_time, DateFormat.getTimeFormat(ctx).format(date(on ? s.ends : s.starts)));
+        v.setTextViewTextSize(R.id.widget_class_time, TypedValue.COMPLEX_UNIT_SP, roomy || !nudged ? 24 : 19);
         v.setTextViewText(R.id.widget_class_title, s.title);
         v.setTextViewText(R.id.widget_class_sub, s.sub);
         v.setViewVisibility(R.id.widget_class_sub, roomy && !s.sub.isEmpty() ? View.VISIBLE : View.GONE);
@@ -173,7 +175,7 @@ public class TayadWidget extends AppWidgetProvider {
         v.setInt(R.id.widget_read_tile, "setColorFilter", c[0]);
         for (int id : new int[] { R.id.widget_read_label, R.id.widget_read_title, R.id.widget_read_where }) v.setTextColor(id, c[1]);
         v.setViewVisibility(R.id.widget_read_label, roomy || !nudged ? View.VISIBLE : View.GONE);
-        v.setInt(R.id.widget_read_title, "setMaxLines", roomy ? (nudged ? 2 : 3) : 1);
+        v.setInt(R.id.widget_read_title, "setMaxLines", roomy && !nudged ? 3 : roomy || !nudged ? 2 : 1);
         if (f == null) {
             v.setTextViewText(R.id.widget_read_label, "Reading");
             v.setTextViewText(R.id.widget_read_title, "Pick something to read");
