@@ -4,6 +4,9 @@ import type { FileReader } from '../../lib/files';
 import { openPdf } from '../../lib/pdf';
 import { saveThumb } from './thumbs';
 
+/** Zoomed-in pages are drawn sharper, but never so big that a phone runs out of memory. */
+const MAX_PIXELS = 12_000_000;
+
 interface Props {
   reader: FileReader;
   fileId: string;
@@ -58,7 +61,8 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
         const ratio = base.height / base.width;
         if (Math.abs(ratio - ratios[n - 1]) > 0.01) slot.style.aspectRatio = `${base.width} / ${base.height}`;
         const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-        const vp = page.getViewport({ scale: (width() / base.width) * dpr });
+        const scale = Math.min((width() / base.width) * dpr, Math.sqrt(MAX_PIXELS / (base.width * base.height)));
+        const vp = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
         canvas.width = Math.floor(vp.width);
         canvas.height = Math.floor(vp.height);
@@ -73,6 +77,7 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
       }
     };
 
+    const keep = zoom > 1.5 ? 1 : 6;
     const slots = Array.from(host.current.querySelectorAll<HTMLElement>('[data-page]'));
     const io = new IntersectionObserver(
       (entries) => {
@@ -81,12 +86,16 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
           if (e.isIntersecting) {
             visible.set(n, e.intersectionRatio);
             void draw(n, e.target as HTMLElement);
-          } else visible.delete(n);
+          } else {
+            visible.delete(n);
+            // Drawn before the zoom changed, and out of view now.
+            if (!rendered.has(n)) (e.target as HTMLElement).replaceChildren();
+          }
         }
         const best = current.current;
         // Free pages far from the view.
         for (const [n, r] of rendered) {
-          if (Math.abs(n - best) > 6) {
+          if (Math.abs(n - best) > keep && !visible.has(n)) {
             r.cancel();
             rendered.delete(n);
             const slot = slots[n - 1];
@@ -144,7 +153,7 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
 
   if (!doc) return <div className="viewer-loading">Opening…</div>;
   return (
-    <div ref={host} className="pdf-pages" style={{ ['--zoom' as string]: zoom }}>
+    <div ref={host} className="pdf-pages">
       {ratios.map((r, i) => (
         <div key={i} className="pdf-page" data-page={i + 1} style={{ aspectRatio: `1 / ${r}` }} />
       ))}

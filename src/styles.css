@@ -295,6 +295,7 @@ details[open] summary::after { rotate: 225deg; }
 .bars-off .reader-bar { translate: 0 -100%; }
 .bars-off .reader-foot { translate: 0 110%; }
 .reader-body { padding: calc(var(--bar-h) + var(--top) + 4px) 0 20px; min-height: 70vh; }
+.reader-body:has(+ .reader-foot) { padding-bottom: calc(80px + var(--bottom)); }
 .reader .toasts { bottom: calc(76px + var(--bottom)); }
 .page-now { flex: none; min-width: 84px; padding: 10px 0; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 620; }
 form.page-now { padding: 0; }
@@ -304,7 +305,7 @@ form.page-now { padding: 0; }
 .scrub input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--text) calc(var(--at) * 100%), var(--press) 0); }
 .scrub input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--text); }
 .scrub output { position: absolute; bottom: 50px; left: calc(9px + var(--at) * (100% - 18px)); translate: -50% 0; padding: 8px 14px; border-radius: 18px; background: #0c0d0f; color: #fff; box-shadow: 0 0 0 2px #fff, 0 6px 18px rgb(0 0 0 / 0.3); font-weight: 700; white-space: nowrap; pointer-events: none; }
-.zoom { display: flex; }
+.zoom { display: flex; margin-left: auto; }
 .zoom .icon-btn { width: 42px; }
 .the-end { display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 520px; margin: 0 auto; padding: 26px var(--gutter) calc(100px + var(--bottom)); }
 .end-done { display: flex; align-items: center; gap: 8px; font-weight: 650; min-height: 48px; }
@@ -312,18 +313,18 @@ form.page-now { padding: 0; }
 .pad { max-width: 560px; margin: 0 auto; padding: 24px var(--gutter); }
 .pad h2 { margin: 0; }
 .viewer-loading { padding: 30vh 20px; text-align: center; color: var(--muted); }
-.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 10px; overflow-x: auto; }
-.pdf-page { scroll-margin-top: calc(var(--bar-h) + var(--top) + 4px); width: min(100%, calc(1100px * var(--zoom, 1))); max-width: none; background: #fff; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.zoom-pane { overflow: auto hidden; touch-action: pan-x pan-y; }
+.pdf-pages { display: flex; flex-direction: column; align-items: safe center; gap: 10px; }
+.pdf-page { scroll-margin-top: calc(var(--bar-h) + var(--top) + 4px); flex: none; width: calc(min(100%, 1100px) * var(--zoom, 1)); max-width: none; background: #fff; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .pdf-page canvas { display: block; width: 100%; height: auto; }
 .reader.night .pdf-page, .reader.night .docx-host section.docx { filter: invert(0.92) hue-rotate(180deg); }
-.docx-host { overflow-x: auto; }
-.docx-host .docx-wrapper { background: transparent !important; padding: 0 !important; }
+.docx-host .docx-wrapper { zoom: calc(var(--fit, 1) * var(--zoom, 1)); background: transparent !important; padding: 0 !important; }
 .docx-host section.docx { margin: 0 auto 10px !important; box-shadow: 0 0 0 1px var(--line) !important; }
-.pptx-host { font-family: Calibri, Carlito, Roboto, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; }
-.pptx-host .pptx-preview-wrapper { background: transparent !important; height: auto !important; overflow: visible !important; }
+.pptx-host { font-family: Calibri, Carlito, Roboto, Arial, sans-serif; display: flex; flex-direction: column; align-items: safe center; }
+.pptx-host .pptx-preview-wrapper { flex: none; zoom: var(--zoom, 1); background: transparent !important; height: auto !important; overflow: visible !important; }
 .pptx-host .pptx-preview-slide-wrapper { scroll-margin-top: calc(var(--bar-h) + var(--top) + 4px); margin: 0 auto 10px !important; overflow: hidden; }
-.image-view { display: block; max-width: 100%; margin: 0 auto; }
-.text-view { white-space: pre-wrap; padding: 0 20px; font: 400 17px/1.65 var(--font); max-width: 720px; margin: 0 auto; }
+.image-view { display: block; max-width: calc(100% * var(--zoom, 1)); margin: 0 auto; zoom: var(--zoom, 1); }
+.text-view { zoom: var(--zoom, 1); white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 20px; font: 400 17px/1.65 var(--font); max-width: 720px; margin: 0 auto; }
 
 /* ---- laptop ---- */
 @media (min-width: 820px) {

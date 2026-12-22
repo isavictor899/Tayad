@@ -13,7 +13,7 @@ export function DocxView({ reader, startPct = 0, onProgress, onError }: { reader
       const page = el?.querySelector<HTMLElement>('section.docx');
       if (!el || !page) return;
       const scale = Math.min(1, (el.clientWidth - 8) / page.offsetWidth);
-      (el.querySelector('.docx-wrapper') as HTMLElement | null)?.style.setProperty('zoom', String(scale));
+      el.style.setProperty('--fit', String(scale));
     };
     (async () => {
       const { renderAsync } = await import('docx-preview');

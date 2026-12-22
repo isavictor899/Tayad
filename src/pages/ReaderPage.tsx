@@ -11,6 +11,7 @@ import { DocxView } from '../components/viewer/DocxView';
 import { ImageView } from '../components/viewer/ImageView';
 import { PdfView } from '../components/viewer/PdfView';
 import { PptxView } from '../components/viewer/PptxView';
+import { MAX_ZOOM, MIN_ZOOM, ZoomPane, type ZoomHandle } from '../components/viewer/ZoomPane';
 import { FileMenu, Sheetlet } from '../components/Files';
 import { toastError } from '../components/Toast';
 import { Icon } from '../components/ui';
@@ -18,6 +19,7 @@ import { haptic } from '../lib/haptic';
 import { nextUp } from '../lib/pick';
 
 const IMAGES = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'];
+const ZOOM_STEP = 0.25;
 
 export function ReaderPage() {
   const { id } = useParams();
@@ -29,6 +31,8 @@ export function ReaderPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [pos, setPos] = useState({ page: saved?.position ?? 1, total: saved?.total ?? 0 });
   const [zoom, setZoom] = useState(1);
+  const pane = useRef<ZoomHandle>(null);
+  useEffect(() => setZoom(1), [f?.id]);
   const [night, setNight] = useState(() => localStorage.getItem('tayad-night') === '1');
   const [jump, setJump] = useState<{ page: number; n: number } | undefined>();
   const [menu, setMenu] = useState(false);
@@ -142,6 +146,11 @@ export function ReaderPage() {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
+  // Zooming moves the page under you; that isn't scrolling, so the bars stay as they are.
+  const onZoom = useCallback((z: number) => {
+    quiet.current = Date.now() + 400;
+    setZoom(z);
+  }, []);
   const goTo = (n: number) => {
     if (!f) return;
     quiet.current = Date.now() + 700;
@@ -192,19 +201,17 @@ export function ReaderPage() {
         </>
       }
       foot={
-        pos.total > 1 && viewer && !problem ? (
+        viewer && !problem ? (
           <>
-            <Scrubber at={pos.page} total={pos.total} unit={f.ext === 'docx' ? '%' : f.ext === 'pptx' ? 'Slide' : 'Page'} onGo={goTo} />
-            {f.ext === 'pdf' && (
-              <span className="zoom">
-                <button className="icon-btn" aria-label="Smaller" disabled={zoom <= 0.6} onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}>
-                  <Icon name="zoomout" />
-                </button>
-                <button className="icon-btn" aria-label="Bigger" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, +(z + 0.2).toFixed(1)))}>
-                  <Icon name="zoomin" />
-                </button>
-              </span>
-            )}
+            {pos.total > 1 && <Scrubber at={pos.page} total={pos.total} unit={f.ext === 'docx' ? '%' : f.ext === 'pptx' ? 'Slide' : 'Page'} onGo={goTo} />}
+            <span className="zoom">
+              <button className="icon-btn" aria-label="Smaller" disabled={zoom <= MIN_ZOOM} onClick={() => pane.current?.zoomTo(zoom - ZOOM_STEP)}>
+                <Icon name="zoomout" />
+              </button>
+              <button className="icon-btn" aria-label="Bigger" disabled={zoom >= MAX_ZOOM} onClick={() => pane.current?.zoomTo(zoom + ZOOM_STEP)}>
+                <Icon name="zoomin" />
+              </button>
+            </span>
           </>
         ) : undefined
       }
@@ -254,7 +261,7 @@ export function ReaderPage() {
       ) : oldFormat ? (
         <OldFormat f={f} ref_={local.ref} reader={reader} />
       ) : (
-        viewer ?? <div className="viewer-loading">Opening…</div>
+        viewer ? <ZoomPane ref={pane} zoom={zoom} onZoom={onZoom}>{viewer}</ZoomPane> : <div className="viewer-loading">Opening…</div>
       )}
     </ReaderShell>
   );
