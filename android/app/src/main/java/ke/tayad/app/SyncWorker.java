@@ -341,7 +341,7 @@ public class SyncWorker extends Worker {
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         PendingIntent pi = open == null ? null : PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(R.drawable.ic_stat_tayad)
             .setContentTitle("Tayad")
             .setContentText(total > 0 ? text + " · " + done + " of " + total : text)
             .setOnlyAlertOnce(true)
