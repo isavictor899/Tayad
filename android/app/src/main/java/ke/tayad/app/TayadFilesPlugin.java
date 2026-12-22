@@ -1,6 +1,8 @@
 package ke.tayad.app;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.ContentResolver;
@@ -8,10 +10,13 @@ import android.content.Intent;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -19,24 +24,47 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import org.json.JSONObject;
 
 /**
- * Lets Tayad read the notes folders the person picks, in place, without copying them.
+ * Lets Tayad read the notes folders and files the person picks (or, if they turn it on, the documents
+ * anywhere on the phone), in place, without copying them.
  * Folders are remembered across restarts with Android's persistable read permission.
  * Read only: nothing here writes, moves or deletes the person's files.
  */
-@CapacitorPlugin(name = "TayadFiles")
+@CapacitorPlugin(
+    name = "TayadFiles",
+    // Android 10 and older; newer phones use the "All files access" screen instead (see openStorage).
+    permissions = @Permission(alias = "storage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
+)
 public class TayadFilesPlugin extends Plugin {
 
     private static final int MAX_FILES = 20000;
+    /** Android quietly drops the oldest folder or file past 512 (128 on older phones): stop well before that. */
+    private static final int MAX_PICKED = Build.VERSION.SDK_INT >= 30 ? 480 : 110;
+    private static final String[] PICKABLE = {
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "text/plain",
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+    };
     private static final int MAX_CHUNK = 8 * 1024 * 1024;
 
     @Override
@@ -122,7 +150,7 @@ public class TayadFilesPlugin extends Plugin {
             for (Iterator<String> it = cache.keys(); it.hasNext(); ) {
                 String uri = it.next();
                 JSONObject c = cache.optJSONObject(uri);
-                if (c == null) continue;
+                if (c == null || c.optBoolean("twin")) continue;
                 JSObject o = new JSObject();
                 o.put("uri", uri);
                 o.put("fp", c.optString("fp"));
@@ -172,7 +200,100 @@ public class TayadFilesPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Folders Tayad still has access to. */
+    /** Opens Android's file picker, for one or more files. Returns { files: [uri], failed, full }. */
+    @PluginMethod
+    public void pickFiles(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, PICKABLE);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "filesPicked");
+    }
+
+    @ActivityCallback
+    private void filesPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        List<Uri> chosen = new ArrayList<>();
+        ClipData clip = data == null ? null : data.getClipData();
+        if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) chosen.add(clip.getItemAt(i).getUri());
+        else if (data != null && data.getData() != null) chosen.add(data.getData());
+        if (chosen.isEmpty()) {
+            call.reject("cancelled", "CANCELLED");
+            return;
+        }
+        execute(() -> {
+            ContentResolver cr = getContext().getContentResolver();
+            JSArray files = new JSArray();
+            int failed = 0;
+            boolean full = false;
+            for (Uri uri : chosen) {
+                if (cr.getPersistedUriPermissions().size() >= MAX_PICKED) {
+                    full = true;
+                    break;
+                }
+                try {
+                    cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    failed++; // an app that only lends its files once
+                    continue;
+                }
+                if (NotesIndex.picked(getContext(), uri) != null) files.put(uri.toString());
+                else {
+                    cr.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    failed++; // can't be read, or won't say how big it is
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("files", files);
+            ret.put("failed", failed);
+            ret.put("full", full);
+            if (Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
+            call.resolve(ret);
+        });
+    }
+
+    // ---- the phone's whole storage ----
+
+    /** Asks Android to let Tayad read the whole storage. Returns { on }. */
+    @PluginMethod
+    public void openStorage(PluginCall call) {
+        if (PhoneStorage.permitted(getContext())) {
+            storageAnswered(call);
+        } else if (Build.VERSION.SDK_INT >= 30) {
+            Uri app = Uri.parse("package:" + getContext().getPackageName());
+            try {
+                startActivityForResult(call, new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app), "storageScreenClosed");
+            } catch (ActivityNotFoundException e) {
+                startActivityForResult(call, new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), "storageScreenClosed");
+            }
+        } else {
+            requestPermissionForAlias("storage", call, "storagePermission");
+        }
+    }
+
+    @ActivityCallback
+    private void storageScreenClosed(PluginCall call, ActivityResult result) {
+        if (call != null) storageAnswered(call);
+    }
+
+    @PermissionCallback
+    private void storagePermission(PluginCall call) {
+        storageAnswered(call);
+    }
+
+    private void storageAnswered(PluginCall call) {
+        boolean on = PhoneStorage.permitted(getContext());
+        PhoneStorage.turn(getContext(), on);
+        if (on && Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
+        JSObject ret = new JSObject();
+        ret.put("on", on);
+        call.resolve(ret);
+    }
+
+    /** Everything Tayad may read: [{ uri, name, kind }], kind being folder, file or storage. */
     @PluginMethod
     public void listFolders(PluginCall call) {
         JSArray out = new JSArray();
@@ -180,12 +301,21 @@ public class TayadFilesPlugin extends Plugin {
             if (!p.isReadPermission()) continue;
             Uri tree = p.getUri();
             JSObject o = new JSObject();
+            boolean folder = DocumentsContract.isTreeUri(tree);
             o.put("uri", tree.toString());
+            o.put("kind", folder ? "folder" : "file");
             try {
-                o.put("name", displayName(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))));
+                o.put("name", displayName(folder ? DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)) : tree));
             } catch (Exception e) {
                 o.put("name", tree.getLastPathSegment());
             }
+            out.put(o);
+        }
+        if (PhoneStorage.on(getContext())) {
+            JSObject o = new JSObject();
+            o.put("uri", PhoneStorage.ID);
+            o.put("name", PhoneStorage.NAME);
+            o.put("kind", "storage");
             out.put(o);
         }
         JSObject ret = new JSObject();
@@ -198,6 +328,11 @@ public class TayadFilesPlugin extends Plugin {
         String uri = call.getString("uri");
         if (uri == null) {
             call.reject("uri missing");
+            return;
+        }
+        if (PhoneStorage.ID.equals(uri)) {
+            PhoneStorage.turn(getContext(), false);
+            call.resolve();
             return;
         }
         try {
@@ -279,6 +414,10 @@ public class TayadFilesPlugin extends Plugin {
         }
         execute(() -> {
             Uri uri = Uri.parse(uriStr);
+            if ("file".equals(uri.getScheme()) && PhoneStorage.file(getContext(), uriStr) == null) {
+                call.reject("Tayad no longer has access to this file.", "NO_ACCESS");
+                return;
+            }
             try (ParcelFileDescriptor pfd = getContext().getContentResolver().openFileDescriptor(uri, "r")) {
                 if (pfd == null) throw new IOException("File not found");
                 long size = pfd.getStatSize();
@@ -332,8 +471,18 @@ public class TayadFilesPlugin extends Plugin {
             call.reject("uri missing");
             return;
         }
+        Uri uri = Uri.parse(uriStr);
+        if ("file".equals(uri.getScheme())) {
+            // Android only lets other apps have a file through a provider.
+            File f = PhoneStorage.file(getContext(), uriStr);
+            if (f == null) {
+                call.reject("Tayad no longer has access to this file.", "NO_ACCESS");
+                return;
+            }
+            uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+        }
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.parse(uriStr), mime);
+        intent.setDataAndType(uri, mime);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             getActivity().startActivity(Intent.createChooser(intent, "Open with"));

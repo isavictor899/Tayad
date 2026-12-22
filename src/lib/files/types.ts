@@ -1,8 +1,8 @@
-/** A folder connected on this device (a notes folder, the X Beam folder…). */
+/** Somewhere Tayad may look on this device: a folder, one file added by itself, or the phone's whole storage. */
 export interface Folder {
   id: string; // stable on this device
   name: string;
-  kind: 'fsa' | 'saf' | 'session';
+  kind: 'fsa' | 'saf' | 'session' | 'file' | 'storage';
 }
 
 /** A file found inside a connected folder. */

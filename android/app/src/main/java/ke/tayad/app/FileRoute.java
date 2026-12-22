@@ -19,7 +19,7 @@ import java.util.Map;
  * one part, so a 300 MB textbook only sends the pages being read. The part is asked for in the address
  * and not with a "Range" header on purpose: Android's WebView also applies that header itself, to the
  * stream returned here, so the start would be skipped twice.
- * Only files inside folders the person picked are served, and only to the app itself.
+ * Only files the person picked, or inside folders or storage they opened to Tayad, are served, and only to the app itself.
  */
 final class FileRoute {
     static final String PATH = "/_tayad_file_";
@@ -43,7 +43,7 @@ final class FileRoute {
             return error(404, "Not found");
         }
         long size = pfd.getStatSize();
-        String mime = ctx.getContentResolver().getType(Uri.parse(u));
+        String mime = u.startsWith("file:") ? PhoneStorage.mime(u) : ctx.getContentResolver().getType(Uri.parse(u));
         if (mime == null) mime = "application/octet-stream";
 
         long end = size >= 0 ? Math.min(to, size) : to;
@@ -62,12 +62,12 @@ final class FileRoute {
         return new WebResourceResponse(mime, null, 200, "OK", h, body);
     }
 
-    /** Only files inside a folder the person picked (Android keeps that list for us). */
+    /** Only what the person picked (Android keeps that list for us), or documents in the storage once that's on. */
     private static boolean allowed(Context ctx, String uri) {
         for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
-            if (p.isReadPermission() && uri.startsWith(p.getUri().toString() + "/document/")) return true;
+            if (p.isReadPermission() && (uri.equals(p.getUri().toString()) || uri.startsWith(p.getUri().toString() + "/document/"))) return true;
         }
-        return false;
+        return PhoneStorage.file(ctx, uri) != null;
     }
 
     private static long number(WebResourceRequest req, String name, long otherwise) {
