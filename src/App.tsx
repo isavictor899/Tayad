@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
+import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { supabase } from './lib/supabase';
 import { isApp, styleSystemBars } from './lib/native';
 import { haptic } from './lib/haptic';
+import { forgetWidget, sendWidgetReading, widgetRoute } from './lib/widget';
 import { LibraryProvider, useLibrary } from './library';
 import { ToastHost } from './components/Toast';
 import { Icon, Loading } from './components/ui';
@@ -35,7 +37,10 @@ export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'SIGNED_OUT') forgetWidget();
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   if (session === undefined)
@@ -51,6 +56,9 @@ export function App() {
     </LibraryProvider>
   );
 }
+
+/** The address Tayad was started with is acted on once. */
+let launched = false;
 
 function Shell({ email }: { email: string }) {
   const lib = useLibrary();
@@ -73,6 +81,25 @@ function Shell({ email }: { email: string }) {
     });
     return () => void sub.then((s) => s.remove());
   }, [nav]);
+
+  // The home screen widget: keep it on the file you're reading, and open what it's tapped for
+  // (once the library is up, so the reader starts on your saved page).
+  useEffect(() => {
+    if (lib.loaded) sendWidgetReading(lib);
+  }, [lib]);
+  useEffect(() => {
+    if (!isApp || !lib.loaded) return;
+    const open = (url: string | undefined) => {
+      const route = widgetRoute(url);
+      if (route && route !== window.location.pathname) nav(route);
+    };
+    if (!launched) {
+      launched = true;
+      void CapApp.getLaunchUrl().then((r) => open(r?.url));
+    }
+    const sub = CapApp.addListener('appUrlOpen', ({ url }) => open(url));
+    return () => void sub.then((s) => s.remove());
+  }, [nav, lib.loaded]);
 
   // Coming back to the app: look for new files (e.g. a book just sent with X Beam).
   useEffect(() => {

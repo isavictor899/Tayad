@@ -76,6 +76,7 @@ public class SyncWorker extends Worker {
     @Override
     public Result doWork() {
         Context ctx = getApplicationContext();
+        TayadWidget.refresh(ctx); // in case Android dropped the widget's own timer
         Cloud cloud = Cloud.from(ctx);
         if (cloud == null) return Result.success(); // not signed in yet
         SyncStatus st = new SyncStatus(ctx);

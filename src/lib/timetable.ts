@@ -460,3 +460,4 @@ export function classesOn<T extends ClassEntry>(list: T[], date: Date): T[] {
 }
 
 export const todayIso = () => iso(new Date());
+export { iso as isoDay };

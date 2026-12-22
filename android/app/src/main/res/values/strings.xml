@@ -4,4 +4,6 @@
     <string name="title_activity_main">Tayad</string>
     <string name="package_name">ke.tayad.app</string>
     <string name="custom_url_scheme">ke.tayad.app</string>
+    <string name="widget_name">Next class and reading</string>
+    <string name="widget_about">Your next class, the file you were reading, and a nudge when a rotation is left behind.</string>
 </resources>
