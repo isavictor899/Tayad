@@ -8,7 +8,7 @@ export function PptxView({ reader, startSlide, onSlide, onError }: { reader: Fil
   useEffect(() => {
     let alive = true;
     let destroy = () => {};
-    let io: IntersectionObserver | null = null;
+    let onScroll = () => {};
     (async () => {
       const { init } = await import('pptx-preview');
       const buf = await (await reader.blob()).arrayBuffer();
@@ -22,25 +22,22 @@ export function PptxView({ reader, startSlide, onSlide, onError }: { reader: Fil
       const slides = Array.from(host.current.querySelectorAll<HTMLElement>('.pptx-preview-slide-wrapper'));
       const total = slides.length || p.slideCount;
       slides.forEach((s, i) => (s.dataset.slide = String(i + 1)));
-      let current = 0;
-      io = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (e.isIntersecting && e.intersectionRatio > 0.5) {
-              const n = Number((e.target as HTMLElement).dataset.slide);
-              if (n !== current) (current = n), onSlide(n, total);
-            }
-          }
-        },
-        { threshold: [0.5] },
-      );
-      slides.forEach((s) => io!.observe(s));
+      let current = Math.min(startSlide, total);
+      // The slide you're on is the first one still showing below the top third of the screen.
+      onScroll = () => {
+        const y = window.innerHeight * 0.33;
+        const atEnd = slides.length > 1 && slides[slides.length - 1].getBoundingClientRect().bottom <= window.innerHeight;
+        const i = slides.findIndex((s) => s.getBoundingClientRect().bottom >= y);
+        const n = atEnd || i < 0 ? total : i + 1;
+        if (n !== current) (current = n), onSlide(n, total);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
       onSlide(Math.min(startSlide, total), total);
       if (startSlide > 1) slides[Math.min(startSlide, total) - 1]?.scrollIntoView({ block: 'start' });
     })().catch(onError);
     return () => {
       alive = false;
-      io?.disconnect();
+      window.removeEventListener('scroll', onScroll);
       destroy();
     };
   }, [reader]); // eslint-disable-line react-hooks/exhaustive-deps

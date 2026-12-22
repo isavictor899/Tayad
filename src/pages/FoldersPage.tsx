@@ -5,7 +5,7 @@ import { addSessionFolder, allowWebFolder, canRememberFolders } from '../lib/fil
 import { isApp } from '../lib/native';
 import { FileList, sizeText } from '../components/Files';
 import { ErrorNote, Head, Icon } from '../components/ui';
-import { ScanBanner } from './HomePage';
+import { ScanLine } from './HomePage';
 
 export function FoldersPage() {
   const lib = useLibrary();
@@ -50,25 +50,23 @@ export function FoldersPage() {
   const thisName = lib.devices.find((d) => d.id === lib.deviceId)?.name ?? (isApp ? 'Phone' : 'This computer');
 
   return (
-    <>
-      <Head eyebrow="Folders" title="Where your notes are" sub="Tayad reads these folders and sorts what's inside. It never changes, moves or uploads your files." />
+    <div className="page">
+      <Head title="Folders" sub="Tayad only reads these. Your files are never changed, moved or uploaded." />
       <ErrorNote error={error} />
-      <ScanBanner />
-      <section className="card stack">
+      <ScanLine />
+      <section className="stack">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <strong>
-            <Icon name={isApp ? 'phone' : 'laptop'} size={18} /> {thisName}
-          </strong>
+          <h2 style={{ margin: 0 }}>{thisName}</h2>
           <span className="small muted">{hereCount} files here</span>
         </div>
-        {folders.length === 0 && <p className="muted small" style={{ margin: 0 }}>No folders yet. Add your notes folder{isApp ? ', and the folder X Beam saves into' : ''}.</p>}
+        {folders.length === 0 && <p className="muted small">No folders yet. Add your notes folder{isApp ? ', and the folder X Beam saves into' : ''}.</p>}
         {folders.map((f) => (
           <div key={f.id} className="folder-row">
             <Icon name="folder" />
             <span style={{ flex: 1 }}>
               <strong>{f.name}</strong>
-              {f.kind === 'session' && <span className="small muted"> · this visit only</span>}
-              {f.needsPermission && <span className="small muted"> · needs your OK again</span>}
+              {f.kind === 'session' && <span className="small muted"> this visit only</span>}
+              {f.needsPermission && <span className="small muted"> needs your OK again</span>}
             </span>
             {f.needsPermission && <button className="btn small primary" onClick={() => allow(f)}>Allow</button>}
             <button className="btn small" onClick={() => forget(f)}>Remove</button>
@@ -90,12 +88,12 @@ export function FoldersPage() {
             <Icon name="refresh" size={16} /> Look again
           </button>
         </div>
-        {!isApp && !canRememberFolders() && <p className="small muted" style={{ margin: 0 }}>This browser can't remember folders. Use Chrome or Edge so Tayad finds your notes every time.</p>}
-        {isApp && <p className="small muted" style={{ margin: 0 }}>Sorting keeps going in the background, even with Tayad closed, and Tayad checks these folders for new files every 15 minutes. Tip: add the folder X Beam saves into, so books you send from the laptop show up by themselves.</p>}
-        {!isApp && <p className="small muted" style={{ margin: 0 }}>While Tayad is open it checks these folders for new files every 3 minutes.</p>}
-        {lib.lastScan?.error && <p className="small" style={{ margin: 0 }}>Last run stopped: {lib.lastScan.error}</p>}
+        {!isApp && !canRememberFolders() && <p className="small muted">This browser can't remember folders. Use Chrome or Edge so Tayad finds your notes every time.</p>}
+        {isApp && <p className="small muted">Sorting keeps going in the background, even with Tayad closed, and Tayad checks these folders for new files every 15 minutes. Tip: add the folder X Beam saves into, so books you send from the laptop show up by themselves.</p>}
+        {!isApp && <p className="small muted">While Tayad is open it checks these folders for new files every 3 minutes.</p>}
+        {lib.lastScan?.error && <p className="small">Last run stopped: {lib.lastScan.error}</p>}
         {lib.lastScan && (
-          <p className="small muted" style={{ margin: 0 }}>
+          <p className="small muted">
             Last look: {lib.lastScan.found} different files in {lib.lastScan.folders} folder{lib.lastScan.folders === 1 ? '' : 's'}
             {lib.lastScan.added ? `, ${lib.lastScan.added} new` : ''}
             {lib.lastScan.resorted ? `, ${lib.lastScan.resorted} moved to a better shelf` : ''}. Copies of the same file count once.
@@ -109,13 +107,13 @@ export function FoldersPage() {
           const n = new Set(lib.copies.filter((c) => c.device_id === d.id).map((c) => c.file_id)).size;
           const bytes = lib.files.filter((f) => lib.copies.some((c) => c.device_id === d.id && c.file_id === f.id)).reduce((s, f) => s + f.size, 0);
           return (
-            <div key={d.id} className="folder-row card">
+            <div key={d.id} className="folder-row">
               <Icon name={d.platform === 'android' ? 'phone' : 'laptop'} />
               <span style={{ flex: 1 }}>
                 <strong>{d.name}</strong>
-                {d.id === lib.deviceId && <span className="small muted"> · this one</span>}
+                {d.id === lib.deviceId && <span className="small muted"> this one</span>}
               </span>
-              <span className="small muted">{n} files · {sizeText(bytes)}</span>
+              <span className="small muted">{n} files, {sizeText(bytes)}</span>
             </div>
           );
         })}
@@ -128,6 +126,6 @@ export function FoldersPage() {
           <FileList files={notHere.sort((a, b) => a.title.localeCompare(b.title))} showUnit />
         </>
       )}
-    </>
+    </div>
   );
 }

@@ -38,3 +38,10 @@ export async function replaceTimetable(list: ClassEntry[]) {
   check(await supabase.from('tayad_classes').delete().not('id', 'is', null));
   if (list.length) check(await supabase.from('tayad_classes').insert(list));
 }
+
+/** Your "Read next" list, shared between phone and laptop. */
+export async function getReadNext(): Promise<string[]> {
+  const row = check(await supabase.from('tayad_settings').select('read_next').maybeSingle()) as { read_next: string[] } | null;
+  return row?.read_next ?? [];
+}
+export const saveReadNext = (ids: string[]) => saveSettings({ read_next: ids } as Partial<Settings>);

@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { supabase } from './lib/supabase';
-import { isApp } from './lib/native';
-import { applyTheme, initialTheme, type Theme } from './lib/theme';
+import { isApp, styleSystemBars } from './lib/native';
+import { haptic } from './lib/haptic';
 import { LibraryProvider, useLibrary } from './library';
+import { ToastHost } from './components/Toast';
 import { Icon, Loading } from './components/ui';
+import type { IconName } from './components/icons';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
 const shelf = () => import('./pages/ShelfPages');
@@ -21,9 +23,9 @@ const FoldersPage = lazy(() => import('./pages/FoldersPage').then((m) => ({ defa
 const SchedulePage = lazy(() => import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
-const NAV = [
+const NAV: { to: string; label: string; icon: IconName; also?: RegExp }[] = [
   { to: '/', label: 'Home', icon: 'home' },
-  { to: '/notes', label: 'Notes', icon: 'notes' },
+  { to: '/notes', label: 'Notes', icon: 'notes', also: /^\/(unit|sort)/ },
   { to: '/clinicals', label: 'Clinicals', icon: 'clinicals' },
   { to: '/papers', label: 'Papers', icon: 'papers' },
   { to: '/schedule', label: 'Schedule', icon: 'schedule' },
@@ -54,7 +56,13 @@ function Shell({ email }: { email: string }) {
   const lib = useLibrary();
   const loc = useLocation();
   const nav = useNavigate();
-  const [theme, setTheme] = useState<Theme>(initialTheme());
+  useScrollMemory();
+
+  // Fetch the other screens quietly once Home is up, so tapping one never waits.
+  useEffect(() => {
+    const t = window.setTimeout(() => void Promise.all([shelf(), import('./pages/ReaderPage'), import('./pages/SchedulePage')]).catch(() => {}), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // Tapping a reminder opens the right screen.
   useEffect(() => {
@@ -73,24 +81,42 @@ function Shell({ email }: { email: string }) {
     return () => document.removeEventListener('visibilitychange', on);
   }, [lib]);
 
+  // Home and unit pages open on a block of colour that runs up behind the top bar and the clock.
+  const colour = lib.loaded && /^\/($|unit\/)/.test(loc.pathname);
+  const [over, setOver] = useState(colour);
+  useLayoutEffect(() => {
+    const check = () => {
+      const block = colour ? document.querySelector('.hero, .band') : null;
+      const now = block ? block.getBoundingClientRect().bottom > 60 : colour;
+      setOver(now);
+      styleSystemBars(now ? 'light' : (document.documentElement.dataset.theme as 'dark' | 'light'));
+    };
+    check();
+    // The page itself may arrive a moment later.
+    const t = window.setTimeout(check, 60);
+    window.addEventListener('scroll', check, { passive: true });
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('scroll', check);
+    };
+  }, [colour, loc.pathname]);
+
   if (loc.pathname.startsWith('/read/')) {
     return (
       <Suspense fallback={<div className="viewer-loading">Opening…</div>}>
         <Routes>
-          <Route path="/read/:id" element={<ReaderPage />} />
+          <Route path="/read/:id" element={<ReaderPage key={loc.pathname} />} />
         </Routes>
+        <ToastHost />
       </Suspense>
     );
   }
 
-  const toggleTheme = () => {
-    const t = theme === 'dark' ? 'light' : 'dark';
-    setTheme(t);
-    applyTheme(t);
-  };
+  const home = loc.pathname === '/';
+  const active = (n: (typeof NAV)[number]) => (n.to === '/' ? home : loc.pathname.startsWith(n.to) || !!n.also?.test(loc.pathname));
 
   return (
-    <div className="app">
+    <div className={`app ${colour ? 'has-colour' : ''} ${over ? 'over' : ''}`}>
       <header className="topbar">
         <NavLink to="/" className="brand">
           <img src="/brand.png" alt="" className="brand-mark" />
@@ -98,7 +124,7 @@ function Shell({ email }: { email: string }) {
         </NavLink>
         <nav className="nav">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}>
+            <NavLink key={n.to} to={n.to} className={active(n) ? 'active' : ''}>
               {n.label}
             </NavLink>
           ))}
@@ -107,13 +133,6 @@ function Shell({ email }: { email: string }) {
         <NavLink to="/search" className="icon-btn" aria-label="Search" title="Search">
           <Icon name="search" />
         </NavLink>
-        <NavLink to="/sort" className="icon-btn sort-btn" aria-label="To sort" title="To sort">
-          <Icon name="sort" />
-          {lib.toSort.length > 0 && <span className="dot">{lib.toSort.length > 99 ? '99+' : lib.toSort.length}</span>}
-        </NavLink>
-        <button className="icon-btn" onClick={toggleTheme} aria-label="Switch theme" title="Switch theme">
-          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-        </button>
         <NavLink to="/settings" className="icon-btn" aria-label="Settings" title="Settings">
           <Icon name="settings" />
         </NavLink>
@@ -138,16 +157,35 @@ function Shell({ email }: { email: string }) {
           </Routes>
           </Suspense>
         )}
-        {lib.error ? <div className="notice error" style={{ marginTop: 16 }}>{lib.error instanceof Error ? lib.error.message : String(lib.error)}</div> : null}
+        {lib.error ? <div className="page notice error">{lib.error instanceof Error ? lib.error.message : String(lib.error)}</div> : null}
       </main>
-      <nav className="bottombar">
+      <nav className="tabbar" aria-label="Main">
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}>
-            <Icon name={n.icon} />
-            {n.label}
+          <NavLink key={n.to} to={n.to} className={active(n) ? 'active' : ''} onClick={haptic.tap} aria-label={n.label}>
+            <Icon name={n.icon} filled={active(n)} size={23} />
+            <span>{n.label}</span>
           </NavLink>
         ))}
       </nav>
+      <ToastHost />
     </div>
   );
 }
+
+/** New screens open at the top; going back returns to where you were in the list. */
+function useScrollMemory() {
+  const loc = useLocation();
+  const kind = useNavigationType();
+  useLayoutEffect(() => {
+    if (loc.pathname.startsWith('/read/')) {
+      if (kind !== 'POP') window.scrollTo(0, 0);
+      return;
+    }
+    const y = kind === 'POP' ? (scrolls.get(loc.key) ?? 0) : kind === 'REPLACE' ? window.scrollY : 0;
+    window.scrollTo(0, y);
+    const save = () => scrolls.set(loc.key, window.scrollY);
+    window.addEventListener('scroll', save, { passive: true });
+    return () => window.removeEventListener('scroll', save);
+  }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+const scrolls = new Map<string, number>();

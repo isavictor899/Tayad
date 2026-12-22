@@ -4,7 +4,7 @@ import { isApp } from '../lib/native';
 import { askForNotifications, notificationsAllowed, syncNotifications, type ClassRow, type Reminder } from '../lib/notify';
 import { DAY_NAMES, readTimetable, type ClassEntry } from '../lib/timetable';
 import { unitLabel } from '../lib/units';
-import { ErrorNote, Head, Icon, UnitSelect } from '../components/ui';
+import { ErrorNote, Head, Icon, Sheet, UnitSelect } from '../components/ui';
 
 const SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -56,11 +56,11 @@ export function SchedulePage() {
   };
 
   return (
-    <>
-      <Head eyebrow="Schedule" title="Reading & classes" />
+    <div className="page">
+      <Head title="Schedule" />
       <ErrorNote error={error} />
       {allowed === false && (
-        <div className="card banner">
+        <div className="banner">
           <Icon name="bell" />
           <span style={{ flex: 1 }} className="small">
             Allow notifications so reading times ring and you get tomorrow's classes the night before.
@@ -73,11 +73,11 @@ export function SchedulePage() {
       <h2>Reading times</h2>
       <div className="stack">
         {reminders.map((r) => (
-          <div key={r.id} className="card folder-row">
+          <div key={r.id} className="folder-row">
             <span className="big-time">{r.at_time}</span>
             <span style={{ flex: 1 }}>
               <strong>{r.label}</strong>
-              <span className="small muted"> · {r.days.length === 7 ? 'Every day' : r.days.map((d) => SHORT[d]).join(', ')}{r.unit ? ` · ${unitLabel(r.unit)}` : ''}</span>
+              <span className="file-facts">{r.days.length === 7 ? 'Every day' : r.days.map((d) => SHORT[d]).join(', ')}{r.unit ? `, ${unitLabel(r.unit)}` : ''}</span>
             </span>
             <label className="switch">
               <input type="checkbox" checked={r.enabled} onChange={async (e) => (await saveReminder({ ...r, enabled: e.target.checked }), load())} />
@@ -128,9 +128,8 @@ export function SchedulePage() {
 
       <h2>School timetable</h2>
       {settings && (
-        <div className="card folder-row" style={{ marginBottom: 12 }}>
-          <Icon name="bell" />
-          <span style={{ flex: 1 }} className="small">Evening note listing the next day's classes</span>
+        <div className="folder-row" style={{ marginBottom: 12 }}>
+          <span style={{ flex: 1 }} >Tell me tomorrow's classes at</span>
           <input type="time" value={settings.class_digest_time} onChange={async (e) => (await saveSettings({ class_digest_time: e.target.value }), load())} style={{ width: 150 }} />
           <label className="switch">
             <input type="checkbox" checked={settings.notify_classes} onChange={async (e) => (await saveSettings({ notify_classes: e.target.checked }), load())} />
@@ -169,9 +168,7 @@ export function SchedulePage() {
       )}
 
       {editing && (
-        <div className="sheet-backdrop" onClick={() => setEditing(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <strong>{editing.id ? 'Edit class' : 'Add a class'}</strong>
+        <Sheet onClose={() => setEditing(null)} title={editing.id ? 'Edit class' : 'Add a class'}>
             <label className="field">
               Class
               <input value={editing.title ?? ''} onChange={(e) => setEditing({ ...editing, title: e.target.value })} placeholder="e.g. Surgery – Breast disease" />
@@ -214,12 +211,11 @@ export function SchedulePage() {
                 load();
               }}
             >
-              Save
+              Save class
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
-    </>
+    </div>
   );
 }
 
@@ -230,15 +226,15 @@ function ClassTable({ rows, onEdit, onDelete }: { rows: ClassRow[]; onEdit: (c: 
         const list = rows.filter((r) => r.day === d).sort((a, b) => a.starts.localeCompare(b.starts));
         if (!list.length) return null;
         return (
-          <div key={d} className="card">
-            <strong>{name}</strong>
+          <section key={d}>
+            <h3>{name}</h3>
             <ul className="classes">
               {list.map((c) => (
                 <li key={c.id}>
                   <span className="class-time">{c.starts}{c.ends ? `–${c.ends}` : ''}</span>
                   <span style={{ flex: 1 }}>
                     <strong>{c.title}</strong>
-                    {(c.venue || c.lecturer) && <span className="muted small"> {[c.venue, c.lecturer].filter(Boolean).join(' · ')}</span>}
+                    {(c.venue || c.lecturer) && <span className="file-facts">{[c.venue, c.lecturer].filter(Boolean).join(', ')}</span>}
                   </span>
                   <button className="icon-btn" aria-label="Edit" onClick={() => onEdit(c)}>
                     <Icon name="edit" size={16} />
@@ -249,7 +245,7 @@ function ClassTable({ rows, onEdit, onDelete }: { rows: ClassRow[]; onEdit: (c: 
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         );
       })}
     </div>

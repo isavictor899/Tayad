@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AUTH_NOTICE, authRedirect } from '../lib/authLinks';
 import { supabase } from '../lib/supabase';
+import { CoverArt } from '../components/CoverArt';
 
 export function AuthPage() {
   const [mode, setMode] = useState<'in' | 'up'>('in');
@@ -44,14 +45,11 @@ export function AuthPage() {
   };
 
   return (
-    <main style={{ maxWidth: 420, paddingTop: '12vh' }}>
-      <div className="brand" style={{ marginBottom: 26 }}>
-        <img src="/brand.png" alt="" className="brand-mark" />Tayad
-      </div>
-      <div className="eyebrow">Final year clinical exams</div>
-      <h1 className="title">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>
-      <p className="muted">Your notes, questions and 12-month plan for IMed, Paeds, RH and Surgery OSCEs.</p>
-      <form className="card stack" onSubmit={submit} style={{ marginTop: 20 }}>
+    <main className="auth">
+      <div className="auth-art rot-imed"><CoverArt unit="imed" bare /></div>
+      <h1 className="title">{mode === 'in' ? 'Sign in to Tayad' : 'Create your Tayad account'}</h1>
+      <p className="muted">Your clinical notes, sorted by unit, open at the page you stopped on.</p>
+      <form className="stack" onSubmit={submit}>
         <label className="field">
           Email
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
@@ -78,7 +76,7 @@ export function AuthPage() {
         </button>
       </form>
       <p style={{ textAlign: 'center' }}>
-        <button className="btn small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
+        <button className="btn ghost" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
           {mode === 'in' ? 'New here? Create an account' : 'I already have an account'}
         </button>
       </p>

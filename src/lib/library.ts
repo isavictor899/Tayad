@@ -342,6 +342,12 @@ export async function refile(id: string, patch: Partial<Pick<LibFile, 'section' 
   check(await supabase.from('tayad_files').update({ ...patch, user_filed: true, confidence: 1, updated_at: new Date().toISOString() }).eq('id', id));
 }
 
+/** Undo: put a file back exactly where it was, including whether Tayad or you had placed it. */
+export async function putBack(f: LibFile) {
+  const { section, unit, clinical, kind, title, reason, confidence, user_filed } = f;
+  check(await supabase.from('tayad_files').update({ section, unit, clinical, kind, title, reason, confidence, user_filed }).eq('id', f.id));
+}
+
 export async function logReading(file: LibFile, seconds: number, position: number, total: number | null) {
   check(await supabase.rpc('tayad_log_reading', { p_file: file.id, p_unit: file.unit, p_seconds: Math.round(seconds), p_position: position, p_total: total }));
 }

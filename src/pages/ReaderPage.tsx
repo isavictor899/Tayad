@@ -11,8 +11,11 @@ import { DocxView } from '../components/viewer/DocxView';
 import { ImageView } from '../components/viewer/ImageView';
 import { PdfView } from '../components/viewer/PdfView';
 import { PptxView } from '../components/viewer/PptxView';
-import { MoveDialog } from '../components/Files';
+import { FileMenu, Sheetlet } from '../components/Files';
+import { toastError } from '../components/Toast';
 import { Icon } from '../components/ui';
+import { haptic } from '../lib/haptic';
+import { nextUp } from '../lib/pick';
 
 const IMAGES = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'];
 
@@ -28,7 +31,9 @@ export function ReaderPage() {
   const [zoom, setZoom] = useState(1);
   const [night, setNight] = useState(() => localStorage.getItem('tayad-night') === '1');
   const [jump, setJump] = useState<{ page: number; n: number } | undefined>();
-  const [moving, setMoving] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [bars, setBars] = useState(true);
+  const quiet = useRef(0);
   const local = f ? localIndex.get(f.fingerprint) : undefined;
 
   useEffect(() => {
@@ -82,7 +87,16 @@ export function ReaderPage() {
     };
   }, [f?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onPage = useCallback((page: number, total: number) => setPos({ page, total }), []);
+  // The first report is the viewer jumping to your saved page, not you scrolling: keep the bars.
+  const opened = useRef(false);
+  const onPage = useCallback((page: number, total: number) => {
+    if (!opened.current) {
+      opened.current = true;
+      quiet.current = Date.now() + 1200;
+      setBars(true);
+    }
+    setPos({ page, total });
+  }, []);
   // First time a PDF or slides open: remember how many pages it has.
   useEffect(() => {
     if (!f || !pos.total || f.pages || f.ext === 'docx') return;
@@ -99,27 +113,63 @@ export function ReaderPage() {
   const done = async () => {
     if (!f) return;
     flush();
-    await setStatus(f.id, 'done');
-    lib.patchProgress(f.id, { status: 'done' });
-    nav(-1);
+    try {
+      await setStatus(f.id, 'done');
+      lib.patchProgress(f.id, { status: 'done' });
+      haptic.done();
+    } catch (e) {
+      toastError(e);
+    }
+  };
+
+  // The bars leave while you read down and come back when you scroll up, tap, or reach the end.
+  useEffect(() => {
+    let last = window.scrollY;
+    const on = () => {
+      const y = window.scrollY;
+      const h = document.documentElement;
+      const atEnd = y + window.innerHeight > h.scrollHeight - 80;
+      if (Date.now() < quiet.current) {
+        last = y;
+        return;
+      }
+      if (y < 40 || atEnd) setBars(true);
+      else if (y > last + 6) setBars(false);
+      else if (y < last - 24) setBars(true);
+      else if (y <= last) return;
+      last = y;
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const goTo = (n: number) => {
+    if (!f) return;
+    quiet.current = Date.now() + 700;
+    if (f.ext === 'pdf') setJump({ page: n, n: Date.now() });
+    else if (f.ext === 'pptx') document.querySelector(`[data-slide="${n}"]`)?.scrollIntoView({ block: 'center' });
+    else if (f.ext === 'docx') {
+      const h = document.querySelector('.docx-host');
+      if (h) window.scrollTo(0, (n / 100) * (h.scrollHeight - window.innerHeight));
+    }
   };
 
   const viewer = useMemo(() => {
     if (!f || !reader) return null;
     const ext = f.ext;
     if (ext === 'pdf') return <PdfView reader={reader} fileId={f.id} startPage={saved?.position ?? 1} zoom={zoom} onPage={onPage} onError={onError} jumpTo={jump} />;
-    if (ext === 'docx') return <DocxView reader={reader} onProgress={(pct) => setPos({ page: pct, total: 100 })} onError={onError} />;
+    if (ext === 'docx') return <DocxView reader={reader} startPct={saved?.total === 100 ? saved.position : 0} onProgress={(pct) => onPage(pct, 100)} onError={onError} />;
     if (ext === 'pptx') return <PptxView reader={reader} startSlide={saved?.position ?? 1} onSlide={onPage} onError={onError} />;
     if (IMAGES.includes(ext)) return <ImageView reader={reader} type={MIME[ext] ?? 'image/png'} onError={onError} />;
     if (ext === 'txt' || ext === 'md') return <TextView reader={reader} />;
     return null;
   }, [f, reader, zoom, jump]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!f) return <ReaderShell title="Not found" back={() => nav('/')}><p className="muted pad">This file isn't in your library.</p></ReaderShell>;
+  if (!f) return <ReaderShell title="Not found" bars back={() => nav('/')}><p className="pad">This file isn't in your library.</p></ReaderShell>;
 
   const away = lib.elsewhere(f);
   const oldFormat = ['ppt', 'doc', 'rtf', 'odt', 'odp', 'epub'].includes(f.ext);
-  const posText = !pos.total ? '' : f.ext === 'docx' ? `${pos.page}%` : `${f.ext === 'pptx' ? 'Slide ' : ''}${pos.page} / ${pos.total}`;
+  const next = nextUp(lib, f);
+  const finished = lib.progress.get(f.id)?.status === 'done';
 
   return (
     <ReaderShell
@@ -127,38 +177,67 @@ export function ReaderPage() {
       sub={unitLabel(f.unit)}
       back={() => (window.history.length > 1 ? nav(-1) : nav('/'))}
       night={night}
+      bars={bars}
+      onTap={() => setBars((b) => !b)}
       tools={
         <>
-          {f.ext === 'pdf' && pos.total > 0 && (
-            <>
-              <PageJump page={pos.page} total={pos.total} onJump={(p) => setJump({ page: p, n: Date.now() })} />
-              <button className="icon-btn" aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}>
-                <Icon name="minus" />
-              </button>
-              <button className="icon-btn" aria-label="Bigger" onClick={() => setZoom((z) => Math.min(3, +(z + 0.2).toFixed(1)))}>
-                <Icon name="plus" />
-              </button>
-            </>
-          )}
-          {f.ext !== 'pdf' && posText && <span className="small muted">{posText}</span>}
           {['pdf', 'docx'].includes(f.ext) && (
             <button className={`icon-btn ${night ? 'on' : ''}`} aria-label="Night reading" title="Night reading" onClick={toggleNight}>
-              <Icon name="night" />
+              <Icon name="night" filled={night} />
             </button>
           )}
-          <button className="btn small ghost" title="Move to another unit or shelf" onClick={() => setMoving(true)}>
-            Move
-          </button>
-          <button className="btn small" onClick={done} title="Mark as finished">
-            <Icon name="check" size={16} /> Done
+          <button className="icon-btn" aria-label="More" onClick={() => setMenu(true)}>
+            <Icon name="more" size={26} />
           </button>
         </>
       }
+      foot={
+        pos.total > 1 && viewer && !problem ? (
+          <>
+            <Scrubber at={pos.page} total={pos.total} unit={f.ext === 'docx' ? '%' : f.ext === 'pptx' ? 'Slide' : 'Page'} onGo={goTo} />
+            {f.ext === 'pdf' && (
+              <span className="zoom">
+                <button className="icon-btn" aria-label="Smaller" disabled={zoom <= 0.6} onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}>
+                  <Icon name="zoomout" />
+                </button>
+                <button className="icon-btn" aria-label="Bigger" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, +(z + 0.2).toFixed(1)))}>
+                  <Icon name="zoomin" />
+                </button>
+              </span>
+            )}
+          </>
+        ) : undefined
+      }
+      end={
+        viewer && pos.total > 0 && !problem ? (
+          <div className="the-end">
+            {finished ? (
+              <p className="end-done">
+                <Icon name="done" filled /> Finished
+                <button className="btn small" onClick={() => setStatus(f.id, 'reading').then(() => lib.patchProgress(f.id, { status: 'reading' }), toastError)}>Undo</button>
+              </p>
+            ) : (
+              <button className="btn primary" onClick={done}><Icon name="check" size={18} /> Mark as finished</button>
+            )}
+            {next && (
+              <Link to={`/read/${next.id}`} replace className="end-next">
+                <Sheetlet f={next} />
+                <span className="file-text">
+                  <span className="file-facts">{lib.readNext.includes(next.id) ? 'Next on your list' : `Next in ${unitLabel(next.unit)}`}</span>
+                  <strong>{next.title}</strong>
+                </span>
+                <Icon name="chevron" size={18} />
+              </Link>
+            )}
+          </div>
+        ) : undefined
+      }
     >
-      {moving && <MoveDialog f={f} onClose={() => setMoving(false)} />}
+      {menu && <FileMenu f={f} inReader onClose={() => setMenu(false)} />}
       {problem ? (
         <div className="pad stack">
-          <div className="notice error">Couldn't open this file: {problem}</div>
+          <h2>This file didn't open</h2>
+          <p className="muted">{problem}</p>
           <button className="btn" onClick={() => lib.rescan()}>Look for it again</button>
         </div>
       ) : !local ? (
@@ -181,40 +260,86 @@ export function ReaderPage() {
   );
 }
 
-function ReaderShell({ title, sub, back, tools, night, children }: { title: string; sub?: string; back: () => void; tools?: React.ReactNode; night?: boolean; children: React.ReactNode }) {
+interface ShellProps {
+  title: string;
+  sub?: string;
+  back: () => void;
+  bars: boolean;
+  onTap?: () => void;
+  tools?: React.ReactNode;
+  foot?: React.ReactNode;
+  end?: React.ReactNode;
+  night?: boolean;
+  children: React.ReactNode;
+}
+function ReaderShell({ title, sub, back, bars, onTap, tools, foot, end, night, children }: ShellProps) {
   return (
-    <div className={`reader ${night ? 'night' : ''}`}>
+    <div className={`reader ${night ? 'night' : ''} ${bars ? '' : 'bars-off'}`}>
       <header className="reader-bar">
         <button className="icon-btn" onClick={back} aria-label="Back">
           <Icon name="back" />
         </button>
         <div className="reader-title">
           <strong>{title}</strong>
-          {sub && <span className="small muted">{sub}</span>}
+          {sub && <span>{sub}</span>}
         </div>
-        <div className="reader-tools">{tools}</div>
+        {tools}
       </header>
-      <div className="reader-body">{children}</div>
+      <div
+        className="reader-body"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a, button, input, label, .pad') || window.getSelection()?.toString()) return;
+          onTap?.();
+        }}
+      >
+        {children}
+      </div>
+      {end}
+      {foot && <footer className="reader-foot">{foot}</footer>}
     </div>
   );
 }
 
-function PageJump({ page, total, onJump }: { page: number; total: number; onJump: (p: number) => void }) {
-  const [v, setV] = useState('');
+/** Drag to fly through a long book; the page number shows above your thumb. Tap the number to type one. */
+function Scrubber({ at, total, unit, onGo }: { at: number; total: number; unit: string; onGo: (n: number) => void }) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const [typing, setTyping] = useState<string | null>(null);
+  const v = drag ?? at;
+  const label = unit === '%' ? `${v}%` : `${v} of ${total}`;
+  const commit = () => {
+    if (drag !== null) onGo(drag);
+    setDrag(null);
+  };
+  const share = (v - 1) / Math.max(1, total - 1);
   return (
-    <form
-      className="page-jump"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const n = parseInt(v, 10);
-        if (n) onJump(n);
-        setV('');
-        (document.activeElement as HTMLElement | null)?.blur();
-      }}
-    >
-      <input inputMode="numeric" aria-label="Go to page" placeholder={String(page)} value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />
-      <span className="small muted">/ {total}</span>
-    </form>
+    <>
+      {typing === null ? (
+        <button className="page-now" onClick={() => unit !== '%' && setTyping('')} aria-label={`${label}. Tap to type a page`}>{label}</button>
+      ) : (
+        <form className="page-now" onSubmit={(e) => (e.preventDefault(), typing && onGo(Math.min(total, Math.max(1, Number(typing)))), setTyping(null))}>
+          <input autoFocus inputMode="numeric" aria-label={`Go to ${unit.toLowerCase()}`} placeholder={String(at)} value={typing} onChange={(e) => setTyping(e.target.value.replace(/\D/g, ''))} onBlur={() => setTyping(null)} />
+        </form>
+      )}
+      <span className="scrub" style={{ '--at': share } as React.CSSProperties}>
+        {drag !== null && <output>{unit === '%' ? `${v}%` : `${unit} ${v}`}</output>}
+        <input
+          type="range"
+          min={1}
+          max={total}
+          value={v}
+          aria-label="Position in the file"
+          aria-valuetext={label}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (n !== drag && total <= 60) haptic.tap();
+            setDrag(n);
+          }}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onTouchEnd={commit}
+        />
+      </span>
+    </>
   );
 }
 

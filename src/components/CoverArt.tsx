@@ -1,19 +1,19 @@
-// Soft editorial medical illustrations for the "Continue reading" cards: muted colours, simple line art,
-// one picture per rotation. The play button and progress bar are laid over these, not drawn in.
+// Tayad's own pictures: one per rotation, used on Home, the shelves and each unit's header.
 import type { ReactNode } from 'react';
 import type { LibFile } from '../lib/library';
 
 type Palette = { bg: string; accent: string; fill: string; ink: string };
 
+/** One strong flat colour per rotation. styles.css has the same colours as --rot / --rot-ink. */
 const PALETTES: Record<string, Palette> = {
-  imed: { bg: '#f7f0ea', accent: '#ecd6c9', fill: '#d9907f', ink: '#3b3129' },
+  imed: { bg: '#f26d5b', accent: '#ffb9a6', fill: '#ffdcd2', ink: '#2b0d08' },
   surg: { bg: '#139fd8', accent: '#139fd8', fill: '#139fd8', ink: '#ffffff' },
-  paeds: { bg: '#f2f5ec', accent: '#d9e5cc', fill: '#f2d295', ink: '#38402f' },
-  rh: { bg: '#fcf2ec', accent: '#f2d7ca', fill: '#e4a596', ink: '#40302b' },
-  special: { bg: '#f8f2e7', accent: '#ecdcc4', fill: '#e8caa6', ink: '#3d3428' },
-  pharm: { bg: '#f4f2f9', accent: '#ddd6ef', fill: '#b9afe2', ink: '#332e45' },
-  comh: { bg: '#eef5f4', accent: '#cde3df', fill: '#9fcac3', ink: '#2c3d3a' },
-  general: { bg: '#fcf9f5', accent: '#efe3d5', fill: '#ffffff', ink: '#3d3429' },
+  paeds: { bg: '#f7bd3c', accent: '#ffd97f', fill: '#fff3cf', ink: '#33230a' },
+  rh: { bg: '#f094b4', accent: '#ffc4d6', fill: '#ffe4ec', ink: '#3b0f21' },
+  special: { bg: '#2dab91', accent: '#8fdcc8', fill: '#ffe2a8', ink: '#06251f' },
+  pharm: { bg: '#9785e8', accent: '#c9bfff', fill: '#e9e4ff', ink: '#1b1340' },
+  comh: { bg: '#93bf4b', accent: '#d3eb9f', fill: '#f1f9dc', ink: '#1d2a0a' },
+  general: { bg: '#b9c0c9', accent: '#dfe4ea', fill: '#ffffff', ink: '#1a1f26' },
 };
 
 /** Thick outlined tube (vessels, airways, ureters): ink outline with a coloured core. */
@@ -137,13 +137,13 @@ export function artFor(f: Pick<LibFile, 'unit'>): { art: string; palette: Palett
   return BY_ROTATION[rot] ? { art: BY_ROTATION[rot], palette: PALETTES[rot] } : { art: 'books', palette: PALETTES.general };
 }
 
-export function CoverArt({ file }: { file: Pick<LibFile, 'unit'> }) {
-  const { art, palette: p } = artFor(file);
+/** The picture on its flat colour. `bare` leaves the colour to whatever is behind it. */
+export function CoverArt({ unit, bare }: { unit: string | null; bare?: boolean }) {
+  const { art, palette: p } = artFor({ unit });
   return (
-    <svg className="cover-art" viewBox="0 0 400 216" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <rect width={400} height={216} fill={p.bg} />
-      {p.accent !== p.bg && <circle cx={200} cy={94} r={92} fill={p.accent} opacity={0.55} />}
-      <g fill="none" stroke={p.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" transform="translate(200 92) scale(0.86) translate(-200 -108)">
+    <svg className="cover-art" viewBox={bare ? '104 18 196 168' : '0 0 400 216'} preserveAspectRatio={bare ? 'xMidYMid meet' : 'xMidYMid slice'} aria-hidden>
+      {!bare && <rect width={400} height={216} fill={p.bg} />}
+      <g fill="none" stroke={p.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
         {ART[art](p)}
       </g>
     </svg>

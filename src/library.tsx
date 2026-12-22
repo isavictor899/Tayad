@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { get, set } from 'idb-keyval';
+import { getReadNext, saveReadNext } from './lib/api';
 import { thisDevice } from './lib/device';
 import { listFolders } from './lib/files';
-import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeSyncStatus, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
+import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeSyncStatus, putBack, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
 import { isApp } from './lib/native';
 import { supabase } from './lib/supabase';
 import { App as CapApp } from '@capacitor/app';
@@ -34,6 +35,11 @@ export interface LibraryState {
   /** Names of other devices that have it. */
   elsewhere: (f: LibFile) => string[];
   toSort: LibFile[];
+  /** Files you lined up to read, in order. */
+  readNext: string[];
+  toggleReadNext: (id: string) => boolean;
+  /** Undo a move or a removal. */
+  undo: (before: LibFile[]) => Promise<void>;
   patchFile: (id: string, patch: Partial<LibFile>) => void;
   patchProgress: (fileId: string, patch: Partial<Progress>) => void;
 }
@@ -46,6 +52,7 @@ export const useLibrary = () => {
 };
 
 const SNAPSHOT = 'tayad-library';
+const READ_NEXT = 'tayad-read-next:';
 interface Snapshot {
   user: string;
   deviceId: string;
@@ -67,6 +74,8 @@ export function LibraryProvider({ userId, children }: { userId: string; children
   const [scanning, setScanning] = useState<ScanProgress | null>(null);
   const [lastScan, setLastScan] = useState<LibraryState['lastScan']>(null);
   const [hasFolders, setHasFolders] = useState<boolean | null>(null);
+  const [readNext, setReadNext] = useState<string[]>([]);
+  const readNextRef = useRef<string[]>(readNext);
   const filesRef = useRef<LibFile[]>([]);
   const fresh = useRef(false);
 
@@ -167,6 +176,38 @@ export function LibraryProvider({ userId, children }: { userId: string; children
     setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' } : f)));
   }, []);
 
+  const undo = useCallback(async (before: LibFile[]) => {
+    for (const f of before) await putBack(f);
+    const old = new Map(before.map((f) => [f.id, f]));
+    setFiles((fs) => fs.map((f) => old.get(f.id) ?? f));
+  }, []);
+
+  useEffect(() => {
+    const start = readNextRef.current;
+    // The saved list first, then the shared one, unless you've changed it in the meantime.
+    const show = (v: string[]) => {
+      if (readNextRef.current !== start && readNextRef.current !== shown) return;
+      shown = readNextRef.current = v;
+      setReadNext(v);
+    };
+    let shown: string[] = start;
+    get(READ_NEXT + userId).then((v: string[] | undefined) => v && shown === start && show(v), () => {});
+    getReadNext().then((v) => (show(v), void set(READ_NEXT + userId, readNextRef.current)), () => {});
+  }, [userId]);
+  const toggleReadNext = useCallback(
+    (id: string) => {
+      const cur = readNextRef.current;
+      const add = !cur.includes(id);
+      const next = add ? [...cur, id] : cur.filter((x) => x !== id);
+      readNextRef.current = next;
+      setReadNext(next);
+      void set(READ_NEXT + userId, next).catch(() => {});
+      void saveReadNext(next).catch(() => {});
+      return add;
+    },
+    [userId],
+  );
+
   // Start-up: show the library as it was last time straight away, find this phone's files at the same
   // moment, and fetch the fresh library and look for new files in the background.
   useEffect(() => {
@@ -226,6 +267,9 @@ export function LibraryProvider({ userId, children }: { userId: string; children
       lookDeeper,
       remove,
       restore,
+      readNext,
+      toggleReadNext,
+      undo,
       removed: files.filter((f) => f.reason === REMOVED),
       here: (f) => localIndex.has(f.fingerprint) || (copiesOf.get(f.id) ?? []).some((c) => c.device_id === deviceId),
       elsewhere: (f) => [...new Set((copiesOf.get(f.id) ?? []).filter((c) => c.device_id !== deviceId).map((c) => deviceName.get(c.device_id) ?? 'another device'))],
@@ -239,7 +283,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
           return next;
         }),
     };
-  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan, lookDeeper, remove, restore]);
+  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan, lookDeeper, remove, restore, readNext, toggleReadNext, undo]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -16,7 +16,7 @@ export function initialTheme(): Theme {
 export function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
   styleSystemBars(t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#f5f5f2');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#ffffff');
   try {
     localStorage.setItem(KEY, t);
   } catch {

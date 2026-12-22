@@ -110,7 +110,9 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
           if (slots[mid].getBoundingClientRect().bottom < y) lo = mid + 1;
           else hi = mid;
         }
-        const n = lo + 1;
+        // The last page can be too short to ever reach the top third.
+        const atEnd = slots.length > 1 && slots[slots.length - 1].getBoundingClientRect().bottom <= window.innerHeight;
+        const n = atEnd ? slots.length : lo + 1;
         if (n !== current.current) {
           current.current = n;
           onPage(n, doc.numPages);

@@ -3,43 +3,50 @@ import { Link } from 'react-router-dom';
 import { getSettings, saveSettings } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { applyTheme, initialTheme, type Theme } from '../lib/theme';
+import { toast, toastError } from '../components/Toast';
 import { Head, Icon } from '../components/ui';
 
 export function SettingsPage({ email }: { email: string }) {
   const [exam, setExam] = useState('');
-  const [saved, setSaved] = useState(false);
   const [theme, setTheme] = useState<Theme>(initialTheme());
   useEffect(() => {
     getSettings().then((s) => setExam(s.exam_date ?? ''));
   }, []);
+  const saveExam = async (v: string) => {
+    setExam(v);
+    try {
+      await saveSettings({ exam_date: v || null });
+      toast('Exam date saved');
+    } catch (e) {
+      toastError(e);
+    }
+  };
   return (
-    <>
-      <Head eyebrow="Settings" title="Tayad" sub={email} />
-      <div className="card stack">
-        <label className="field">
-          Exam date (for the countdown)
-          <input type="date" value={exam} onChange={(e) => setExam(e.target.value)} />
+    <div className="page narrow">
+      <Head title="Settings" sub={email} />
+      <div className="set-list">
+        <label>
+          <span>
+            <strong>Exam date</strong>
+            <span className="file-facts">Home counts down to it</span>
+          </span>
+          <input type="date" value={exam} onChange={(e) => saveExam(e.target.value)} />
         </label>
-        <button className="btn primary" onClick={async () => (await saveSettings({ exam_date: exam || null }), setSaved(true), setTimeout(() => setSaved(false), 1500))}>
-          {saved ? 'Saved ✓' : 'Save'}
-        </button>
+        <div>
+          <strong>Theme</strong>
+          <span className="tabs-row">
+            {(['dark', 'light'] as const).map((t) => (
+              <button key={t} className={theme === t ? 'on' : ''} onClick={() => (setTheme(t), applyTheme(t))}>
+                {t === 'dark' ? 'Dark' : 'Light'}
+              </button>
+            ))}
+          </span>
+        </div>
+        <Link to="/folders"><strong>Folders and devices</strong><Icon name="chevron" size={18} /></Link>
+        <Link to="/schedule"><strong>Reading times and timetable</strong><Icon name="chevron" size={18} /></Link>
+        <Link to="/sort"><strong>Unsorted and hidden files</strong><Icon name="chevron" size={18} /></Link>
       </div>
-      <h2>Look</h2>
-      <div className="chips">
-        {(['dark', 'light'] as const).map((t) => (
-          <button key={t} className={theme === t ? 'on' : ''} onClick={() => (setTheme(t), applyTheme(t))}>
-            {t === 'dark' ? 'Dark' : 'Light'}
-          </button>
-        ))}
-      </div>
-      <h2>More</h2>
-      <div className="stack">
-        <Link to="/folders" className="card folder-row"><Icon name="folder" /> <span style={{ flex: 1 }}>Folders and devices</span><Icon name="chevron" size={16} /></Link>
-        <Link to="/schedule" className="card folder-row"><Icon name="bell" /> <span style={{ flex: 1 }}>Reading times and timetable</span><Icon name="chevron" size={16} /></Link>
-        <Link to="/sort" className="card folder-row"><Icon name="sort" /> <span style={{ flex: 1 }}>To sort and hidden files</span><Icon name="chevron" size={16} /></Link>
-      </div>
-      <h2>Account</h2>
       <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
-    </>
+    </div>
   );
 }

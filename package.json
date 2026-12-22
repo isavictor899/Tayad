@@ -14,7 +14,9 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1",
     "docx-preview": "^0.4.1",
     "dompurify": "^3.5.2",
@@ -29,6 +31,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@phosphor-icons/core": "^2.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
