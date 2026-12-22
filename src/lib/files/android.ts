@@ -12,7 +12,11 @@ interface NativeFile {
 }
 interface TayadFilesPlugin {
   pickFolder(): Promise<{ uri: string; name: string }>;
-  listFolders(): Promise<{ folders: { uri: string; name: string }[] }>;
+  /** Android's file picker. `failed` files can't be kept; `full` means Android's limit on single files is reached. */
+  pickFiles(): Promise<{ files: string[]; failed: number; full: boolean }>;
+  /** Asks to read the phone's whole storage. */
+  openStorage(): Promise<{ on: boolean }>;
+  listFolders(): Promise<{ folders: { uri: string; name: string; kind: 'folder' | 'file' | 'storage' }[] }>;
   forgetFolder(o: { uri: string }): Promise<void>;
   listFiles(o: { uri: string }): Promise<{ files: NativeFile[] }>;
   read(o: { uri: string; offset: number; length: number }): Promise<{ data: string; bytesRead: number; size: number }>;
@@ -43,7 +47,7 @@ export const TayadFiles = registerPlugin<TayadFilesPlugin>('TayadFiles');
 
 export async function androidFolders(): Promise<(Folder & { needsPermission: boolean })[]> {
   const { folders } = await TayadFiles.listFolders();
-  return folders.map((f) => ({ id: f.uri, name: f.name, kind: 'saf' as const, needsPermission: false }));
+  return folders.map((f) => ({ id: f.uri, name: f.name, kind: f.kind === 'folder' ? ('saf' as const) : f.kind, needsPermission: false }));
 }
 
 export async function addAndroidFolder(): Promise<Folder> {

@@ -103,7 +103,9 @@ public class SyncWorker extends Worker {
 
     private int[] run(Context ctx, Cloud cloud, SyncStatus st) throws Exception {
         List<Uri> folders = NotesIndex.folders(ctx);
-        if (folders.isEmpty()) return new int[] { 0, 0, 0 };
+        List<Uri> picked = NotesIndex.pickedFiles(ctx);
+        boolean storage = PhoneStorage.on(ctx);
+        if (folders.isEmpty() && picked.isEmpty() && !storage) return new int[] { 0, 0, 0 };
         showProgress(ctx, "Looking through your notes…", 0, 0);
 
         // 1. Every file in every folder.
@@ -111,6 +113,16 @@ public class SyncWorker extends Worker {
         boolean allListed = true;
         for (Uri f : folders) {
             List<NotesIndex.Entry> got = NotesIndex.list(ctx, f, (name, n) -> st.progress("listing", entries.size() + n, 0, name));
+            if (got.isEmpty()) allListed = false;
+            entries.addAll(got);
+            checkStopped();
+        }
+        for (Uri f : picked) {
+            NotesIndex.Entry e = NotesIndex.picked(ctx, f);
+            if (e != null) entries.add(e);
+        }
+        if (storage) {
+            List<NotesIndex.Entry> got = PhoneStorage.list(ctx, NotesIndex.MAX_FILES, (name, n) -> st.progress("listing", entries.size() + n, 0, name));
             if (got.isEmpty()) allListed = false;
             entries.addAll(got);
             checkStopped();
@@ -141,10 +153,21 @@ public class SyncWorker extends Worker {
                 showProgress(ctx, "Recognising files", i, entries.size());
             }
         }
-        NotesIndex.saveCache(ctx, cache);
-
         Map<String, List<NotesIndex.Entry>> byFp = new LinkedHashMap<>();
         for (NotesIndex.Entry e : entries) if (e.fp != null && !e.fp.isEmpty()) byFp.computeIfAbsent(e.fp, k -> new ArrayList<>()).add(e);
+        // A file in a folder you chose is also met in the whole storage: the folder decides, so nothing moves shelf.
+        for (List<NotesIndex.Entry> same : byFp.values()) {
+            boolean inFolder = false;
+            for (NotesIndex.Entry e : same) inFolder |= !e.picked && !PhoneStorage.ID.equals(e.folderUri);
+            if (!inFolder) continue;
+            for (Iterator<NotesIndex.Entry> it = same.iterator(); it.hasNext(); ) {
+                NotesIndex.Entry e = it.next();
+                if (!PhoneStorage.ID.equals(e.folderUri)) continue;
+                cache.getJSONObject(e.uri).put("twin", true);
+                it.remove();
+            }
+        }
+        NotesIndex.saveCache(ctx, cache);
 
         // 3. What the library already has.
         Map<String, JSONObject> known = new HashMap<>();
@@ -166,7 +189,7 @@ public class SyncWorker extends Worker {
             JSONArray rows = new JSONArray();
             for (String fp : chunk) {
                 NotesIndex.Entry e = deepest(byFp.get(fp));
-                Sorter.Result r = Sorter.sort(relPath(e), e.size, null, 0);
+                Sorter.Result r = sort(byFp.get(fp), e, 0);
                 String ext = e.name.contains(".") ? e.name.substring(e.name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
                 rows.put(new JSONObject()
                     .put("fingerprint", fp).put("title", Sorter.cleanTitle(e.name)).put("file_name", e.name).put("ext", ext).put("size", e.size)
@@ -197,7 +220,7 @@ public class SyncWorker extends Worker {
             JSONObject k = known.get(en.getKey());
             if (k == null || k.optBoolean("user_filed") || k.optString("reason", "").startsWith("First page")) continue;
             NotesIndex.Entry e = deepest(en.getValue());
-            Sorter.Result r = Sorter.sort(relPath(e), e.size, null, k.optInt("pages", 0));
+            Sorter.Result r = sort(en.getValue(), e, k.optInt("pages", 0));
             if (same(k, "section", r.section) && same(k, "unit", r.unit) && same(k, "clinical", r.clinical) && same(k, "kind", r.kind)) continue;
             JSONObject patch = new JSONObject().put("section", r.section).put("unit", r.unit == null ? JSONObject.NULL : r.unit)
                 .put("clinical", r.clinical == null ? JSONObject.NULL : r.clinical).put("kind", r.kind).put("confidence", r.confidence)
@@ -259,6 +282,19 @@ public class SyncWorker extends Worker {
         NotesIndex.Entry best = list.get(0);
         for (NotesIndex.Entry e : list) if (e.path.split("/").length > best.path.split("/").length) best = e;
         return best;
+    }
+
+    /** Where a file goes. One you added yourself is never kept off the shelves: at worst it waits in To sort. */
+    private static Sorter.Result sort(List<NotesIndex.Entry> copies, NotesIndex.Entry e, int pages) {
+        Sorter.Result r = Sorter.sort(relPath(e), e.size, null, pages);
+        boolean picked = false;
+        for (NotesIndex.Entry c : copies) picked |= c.picked;
+        if (picked && "skip".equals(r.section)) {
+            r.section = "notes";
+            r.confidence = 0;
+            r.reason = "Added by you";
+        }
+        return r;
     }
 
     /** Path inside the picked folder (without the folder's own name), as the sorter expects. */

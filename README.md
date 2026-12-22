@@ -10,6 +10,7 @@ Organises a clinical medicine student's notes and helps them read them: Android 
   - **Past papers**: CATs, exams, MCQs.
   - Videos, screenshots and personal files are kept out of sight; anything unclear goes to **To sort**.
   Sorting uses folder names, file names and, for vague names, the first page. No AI needed. Your files are never moved, changed or uploaded.
+- **Add single files** (Android) from Folders, Notes or a unit, or let Tayad read **all phone storage** (PDF, Word and PowerPoint, Downloads and WhatsApp included).
 - **Same file, many places = one file.** Files are recognised by their contents, so duplicates count once and a book on both laptop and phone shares one reading position.
 - **Reads inside the app**: PDFs page by page (huge textbooks open in seconds), Word, PowerPoint, images. Pinch, double tap or use + and − to zoom any of them. Old .ppt/.doc open in another app on the phone.
 - **Continue reading** row with page previews, like a TV app.
@@ -20,7 +21,7 @@ Organises a clinical medicine student's notes and helps them read them: Android 
 ## Stack
 
 React + Vite + TypeScript, Capacitor for Android, Supabase (sign-in, Postgres with row-level security).
-Files stay on each device: the laptop uses the browser's folder access (Chrome/Edge), the phone a small native plugin (`android/app/src/main/java/ke/tayad/app/TayadFilesPlugin.java`) that reads picked folders in place.
+Files stay on each device: the laptop uses the browser's folder access (Chrome/Edge), the phone a small native plugin (`android/app/src/main/java/ke/tayad/app/TayadFilesPlugin.java`) that reads picked folders and files in place. Reading all phone storage uses Android's "All files access", which Google Play only allows for some kinds of apps; Tayad is installed from Releases, so it isn't affected.
 
 ## Development
 

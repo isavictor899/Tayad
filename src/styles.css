@@ -151,6 +151,7 @@ input[type='text'], input[type='email'], input[type='password'], input[type='dat
 
 /* ---- lines of information ---- */
 .line-link { display: flex; align-items: center; gap: 14px; margin: 0 calc(var(--gutter) * -1); padding: 14px var(--gutter); text-decoration: none; border-bottom: 1px solid var(--line); }
+.line-link.as-button { width: auto; background: none; border-width: 0 0 1px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .line-link > span { flex: 1; }
 .line-link strong { display: block; }
 .line-link svg { color: var(--muted); flex: none; }

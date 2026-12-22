@@ -3,11 +3,22 @@ import { get, set } from 'idb-keyval';
 import { getReadNext, saveReadNext } from './lib/api';
 import { thisDevice } from './lib/device';
 import { listFolders } from './lib/files';
-import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeSyncStatus, putBack, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
+import { TayadFiles } from './lib/files/android';
+import { deepSort, loadLibrary, loadNativeIndex, localIndex, nativeFiles, nativeSyncStatus, putBack, refile, removeFromApp, REMOVED, scan, startNativeSync, type Copy, type Device, type LibFile, type Progress, type ScanProgress, type ScanResult } from './lib/library';
 import { isApp } from './lib/native';
 import { supabase } from './lib/supabase';
 import { App as CapApp } from '@capacitor/app';
 import { CONFIDENT } from './lib/sorter';
+
+export interface AddedFiles {
+  ids: string[];
+  /** Picked, but not in the library yet (offline, for example). */
+  waiting: number;
+  /** Android won't let Tayad keep these. */
+  failed: number;
+  /** Android's limit on single files is reached. */
+  full: boolean;
+}
 
 export interface LibraryState {
   files: LibFile[];
@@ -25,6 +36,8 @@ export interface LibraryState {
   hasFolders: boolean | null;
   reload: () => Promise<void>;
   rescan: () => Promise<void>;
+  /** Phone: pick single files, wait until they're in the library, and put them in `unit` if given. */
+  addFiles: (unit?: string) => Promise<AddedFiles>;
   /** Read 3 pages of everything in To sort again. */
   lookDeeper: () => Promise<number>;
   remove: (id: string | string[]) => Promise<void>;
@@ -105,7 +118,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
   }, [userId, apply]);
 
   const scanningRef = useRef(false);
-  const rescan = useCallback(async () => {
+  const scanOnce = useCallback(async () => {
     if (scanningRef.current) return;
     scanningRef.current = true;
     try {
@@ -125,7 +138,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
             seenRunning = true;
             setScanning({ phase: st.phase === 'idle' || st.phase === 'done' ? 'listing' : st.phase, done: st.done, total: st.total, folder: st.folder });
           } else if (seenRunning || st.finishedAt >= since || Date.now() - since > 15_000) {
-            setLastScan({ added: st.added, found: st.found, folders: folders.length, resorted: st.resorted, error: st.error });
+            setLastScan({ added: st.added, found: st.found, folders: folders.filter((f) => f.kind !== 'file').length, resorted: st.resorted, error: st.error });
             break;
           }
           await new Promise((r) => setTimeout(r, 1000));
@@ -151,6 +164,14 @@ export function LibraryProvider({ userId, children }: { userId: string; children
     }
   }, [reload]);
 
+  /** The look that's under way, if any. */
+  const flight = useRef<Promise<void> | null>(null);
+  const rescan = useCallback(async () => {
+    if (flight.current) return;
+    flight.current = scanOnce().finally(() => (flight.current = null));
+    await flight.current;
+  }, [scanOnce]);
+
   const lookDeeper = useCallback(async () => {
     if (scanningRef.current) return 0;
     scanningRef.current = true;
@@ -175,6 +196,26 @@ export function LibraryProvider({ userId, children }: { userId: string; children
     if (error) throw new Error(error.message);
     setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, section: 'notes', user_filed: false, confidence: 0, reason: 'Put back by you' } : f)));
   }, []);
+
+  const addFiles = useCallback(
+    async (unit?: string): Promise<AddedFiles> => {
+      const { files: picked, failed, full } = await TayadFiles.pickFiles();
+      // Coming back from the picker starts a look by itself; go again only if that one missed them.
+      while (flight.current) await flight.current;
+      if (picked.some((u) => !nativeFiles.has(u))) await rescan();
+      const byFp = new Map(filesRef.current.map((f) => [f.fingerprint, f]));
+      const got = new Map(picked.flatMap((u) => byFp.get(nativeFiles.get(u) ?? '') ?? []).map((f) => [f.id, f]));
+      for (const f of got.values()) {
+        if (unit) {
+          const patch = { section: f.section === 'skip' ? ('notes' as const) : f.section, unit };
+          await refile(f.id, patch);
+          setFiles((fs) => fs.map((x) => (x.id === f.id ? { ...x, ...patch, user_filed: true, confidence: 1 } : x)));
+        } else if (f.reason === REMOVED) await restore(f.id); // taken out before, wanted again now
+      }
+      return { ids: [...got.keys()], waiting: picked.filter((u) => !byFp.has(nativeFiles.get(u) ?? '')).length, failed, full };
+    },
+    [rescan, restore],
+  );
 
   const undo = useCallback(async (before: LibFile[]) => {
     for (const f of before) await putBack(f);
@@ -264,6 +305,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
       hasFolders,
       reload,
       rescan,
+      addFiles,
       lookDeeper,
       remove,
       restore,
@@ -283,7 +325,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
           return next;
         }),
     };
-  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan, lookDeeper, remove, restore, readNext, toggleReadNext, undo]);
+  }, [files, copies, progress, devices, deviceId, loaded, error, indexed, scanning, lastScan, hasFolders, reload, rescan, addFiles, lookDeeper, remove, restore, readNext, toggleReadNext, undo]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

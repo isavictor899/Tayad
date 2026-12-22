@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../library';
 import { looksUnrelated, refile, REMOVED, type LibFile } from '../lib/library';
 import { CLINICAL_KINDS, ROTATIONS, rotationOf, unitById, unitLabel } from '../lib/units';
+import { AddFiles } from '../components/AddFiles';
 import { CoverArt } from '../components/CoverArt';
 import { FileList, FileRow, MoveDialog, Sheetlet } from '../components/Files';
 import { RotationPoster } from '../components/RotationPoster';
@@ -24,7 +25,7 @@ export function NotesPage() {
   const notes = useShelf('notes');
   return (
     <div className="page">
-      <Head title="Notes" sub={plural(notes.length, 'file')} />
+      <Head title="Notes" sub={plural(notes.length, 'file')} right={<AddFiles />} />
       <div className="posters">
         {ROTATIONS.map((r) => (
           <RotationPoster key={r.id} id={r.id} />
@@ -76,6 +77,7 @@ export function UnitPage() {
         </div>
       </header>
       <div className="page under-band">
+        <div className="row" style={{ margin: '10px 0' }}><AddFiles unit={id} onAdded={() => {}} /></div>
         {filled.length > 0 && (
           <div className="unit-list">
             {filled.map((u) => {

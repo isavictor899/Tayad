@@ -239,13 +239,18 @@ export async function scan(known: LibFile[], onProgress: (p: ScanProgress) => vo
   return { added, found: byFp.size, folders: folders.length, resorted };
 }
 
+/** Phone: which file (by fingerprint) is behind each address. */
+export const nativeFiles = new Map<string, string>();
+
 /** Phone: fills the local index from the background sort's list of recognised files. */
 export async function loadNativeIndex() {
   const { files } = await TayadFiles.localIndex();
   localIndex.clear();
+  nativeFiles.clear();
   const byFp = new Map<string, LocalFile[]>();
   for (const f of files) {
     if (!f.fp) continue;
+    nativeFiles.set(f.uri, f.fp);
     const name = f.path.split('/').pop() ?? f.path;
     byFp.set(f.fp, [...(byFp.get(f.fp) ?? []), { folderId: '', path: f.path, name, size: f.size, modified: 0, ref: f.uri }]);
   }
@@ -298,7 +303,10 @@ export async function deepSort(files: LibFile[], onProgress: (p: ScanProgress) =
         patch = { reason: 'No readable text in the first pages (a scan or photo?)', pages: t.pages ?? f.pages };
       } else {
         const r = sortFile({ path: relPath(lf), size: f.size, text: words, pages: t.pages });
-        if (r.unit || r.section !== 'notes') {
+        if (r.section === 'skip') {
+          // Its name says it isn't notes, but you added it or put it back yourself: leave it for you to place.
+          patch = { pages: t.pages ?? f.pages };
+        } else if (r.unit || r.section !== 'notes') {
           if (r.confidence >= f.confidence) {
             patch = { section: r.section, unit: r.unit, clinical: r.clinical ?? null, kind: r.kind, confidence: r.confidence, reason: r.reason, pages: t.pages ?? f.pages };
             if (r.confidence >= CONFIDENT) improved++;

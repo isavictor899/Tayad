@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -22,11 +23,11 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
-/** Lists the picked notes folders and recognises each file by its contents. Read only. */
+/** Lists the picked notes folders and files, and recognises each file by its contents. Read only. */
 final class NotesIndex {
     static final int EDGE = 256 * 1024;
-    private static final int MAX_FILES = 30000;
-    private static final Pattern SKIP = Pattern.compile("(^~\\$|^~wrl|^\\.|desktop\\.ini$|thumbs\\.db$|\\.tmp$|\\.lnk$)", Pattern.CASE_INSENSITIVE);
+    static final int MAX_FILES = 30000;
+    static final Pattern SKIP = Pattern.compile("(^~\\$|^~wrl|^\\.|desktop\\.ini$|thumbs\\.db$|\\.tmp$|\\.lnk$)", Pattern.CASE_INSENSITIVE);
     private static final String CACHE_FILE = "tayad-index.json";
 
     static final class Entry {
@@ -37,6 +38,7 @@ final class NotesIndex {
         long size;
         long modified;
         String fp;
+        boolean picked; // added by itself, not found in a folder
     }
 
     interface Progress {
@@ -45,8 +47,35 @@ final class NotesIndex {
 
     static List<Uri> folders(Context ctx) {
         List<Uri> out = new ArrayList<>();
-        for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) if (p.isReadPermission()) out.add(p.getUri());
+        for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) if (p.isReadPermission() && DocumentsContract.isTreeUri(p.getUri())) out.add(p.getUri());
         return out;
+    }
+
+    /** Files added one at a time. */
+    static List<Uri> pickedFiles(Context ctx) {
+        List<Uri> out = new ArrayList<>();
+        for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) if (p.isReadPermission() && !DocumentsContract.isTreeUri(p.getUri())) out.add(p.getUri());
+        return out;
+    }
+
+    /** A file added by itself, or null if it's gone or can't be read just now. */
+    static Entry picked(Context ctx, Uri uri) {
+        try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+            if (c == null || !c.moveToFirst()) return null;
+            int name = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+            int size = c.getColumnIndex(OpenableColumns.SIZE);
+            int modified = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+            Entry e = new Entry();
+            e.uri = e.folderUri = uri.toString();
+            e.name = name < 0 || c.isNull(name) ? null : c.getString(name);
+            e.size = size < 0 || c.isNull(size) ? 0 : c.getLong(size);
+            e.modified = modified < 0 || c.isNull(modified) ? 0 : c.getLong(modified);
+            e.path = "Added files/" + e.name;
+            e.picked = true;
+            return e.name == null || e.size <= 0 ? null : e;
+        } catch (Exception gone) {
+            return null;
+        }
     }
 
     static String folderName(Context ctx, Uri tree) {
