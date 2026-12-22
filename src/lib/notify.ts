@@ -2,7 +2,7 @@
 // On the phone these are real Android notifications; on a laptop they only show while Tayad is open.
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isApp } from './native';
-import { DAY_NAMES } from './timetable';
+import { classesOn as onDay, DAY_NAMES, todayIso } from './timetable';
 import { unitLabel } from './units';
 
 export interface Reminder {
@@ -21,6 +21,8 @@ export interface ClassRow {
   title: string;
   venue: string | null;
   lecturer: string | null;
+  on_date?: string | null;
+  course?: string | null;
 }
 
 const READING_BASE = 100000;
@@ -29,12 +31,34 @@ const CLASSES_BASE = 900000;
 /** Stable small number from a uuid, for notification ids. */
 const idNum = (uuid: string) => parseInt(uuid.replace(/-/g, '').slice(0, 6), 16) % 9000;
 
-export function digestText(classes: ClassRow[], day: number): string {
-  return classes
-    .filter((c) => c.day === day)
+const digestLines = (list: ClassRow[]) =>
+  [...list]
     .sort((a, b) => a.starts.localeCompare(b.starts))
     .map((c) => `${c.starts}${c.ends ? '–' + c.ends : ''} ${c.title}${c.venue ? ' · ' + c.venue : ''}`)
     .join('\n');
+/** The weekly classes on a weekday. */
+export const digestText = (classes: ClassRow[], day: number) => digestLines(classes.filter((c) => !c.on_date && c.day === day));
+
+export interface Digest {
+  /** The evening it rings, or null when it repeats every week. */
+  on: Date | null;
+  day: number;
+  title: string;
+  body: string;
+}
+
+/** The evening notes to schedule. A plain week repeats for good; dated lectures need one note per evening, four weeks ahead. */
+export function digests(classes: ClassRow[], digestTime: string, now = new Date(), today = todayIso()): Digest[] {
+  const [hour, minute] = digestTime.split(':').map(Number);
+  const note = (list: ClassRow[], day: number, on: Date | null): Digest[] =>
+    list.length ? [{ on, day, title: `Tomorrow (${DAY_NAMES[day]}): ${list.length} class${list.length === 1 ? '' : 'es'}`, body: digestLines(list) }] : [];
+  if (!classes.some((c) => c.on_date && c.on_date >= today))
+    return DAY_NAMES.flatMap((_, day) => note(classes.filter((c) => !c.on_date && c.day === day), day, null));
+  return Array.from({ length: 28 }, (_, i) => {
+    const eve = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute);
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1);
+    return eve > now ? note(onDay(classes, next), next.getDay(), eve) : [];
+  }).flat();
 }
 
 export async function notificationsAllowed(): Promise<boolean> {
@@ -88,20 +112,17 @@ export async function syncNotifications(reminders: Reminder[], classes: ClassRow
   }
   if (classesOn) {
     const [hour, minute] = digestTime.split(':').map(Number);
-    for (let day = 0; day < 7; day++) {
-      const body = digestText(classes, day);
-      if (!body) continue;
-      const eve = (day + 6) % 7;
+    digests(classes, digestTime).forEach((d, i) =>
       list.push({
-        id: CLASSES_BASE + day,
-        title: `Tomorrow (${DAY_NAMES[day]}): ${classes.filter((c) => c.day === day).length} class${classes.filter((c) => c.day === day).length === 1 ? '' : 'es'}`,
-        body,
-        largeBody: body,
+        id: CLASSES_BASE + (d.on ? 100 + i : d.day),
+        title: d.title,
+        body: d.body,
+        largeBody: d.body,
         channelId: 'classes',
-        schedule: { on: { weekday: eve + 1, hour, minute }, allowWhileIdle: true },
+        schedule: d.on ? { at: d.on, allowWhileIdle: true } : { on: { weekday: ((d.day + 6) % 7) + 1, hour, minute }, allowWhileIdle: true },
         extra: { route: '/schedule' },
-      });
-    }
+      }),
+    );
   }
   if (list.length) await LocalNotifications.schedule({ notifications: list });
 }
@@ -124,8 +145,7 @@ function startWebTimer(reminders: Reminder[], classes: ClassRow[], digestTime: s
     }
     if (classesOn && digestTime === hm && !fired.has(key('digest'))) {
       fired.add(key('digest'));
-      const tomorrow = (now.getDay() + 1) % 7;
-      const body = digestText(classes, tomorrow);
+      const body = digestLines(onDay(classes, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)));
       if (body) new Notification(`Tomorrow's classes`, { body, icon: '/icon-192.png' });
     }
   }, 20_000);

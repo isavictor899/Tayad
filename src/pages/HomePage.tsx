@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, set } from 'idb-keyval';
 import { useLibrary } from '../library';
-import { getClasses, getSettings, type Settings } from '../lib/api';
+import { getClasses, getReminders, getSettings, type Settings } from '../lib/api';
+import { classesOn } from '../lib/timetable';
 import { balance, MAIN, type Balance } from '../lib/insights';
 import { readingLog } from '../lib/library';
-import type { ClassRow } from '../lib/notify';
+import { syncNotifications, type ClassRow } from '../lib/notify';
 import { heroPicks, justAdded, queued, reading, share, type HeroPick } from '../lib/pick';
 import { ROTATIONS, rotationOf } from '../lib/units';
 import { CoverArt } from '../components/CoverArt';
@@ -49,6 +50,12 @@ export function HomePage() {
       alive = false;
     };
   }, [lib.progress]);
+  // Evening notes for dated lectures are set four weeks ahead, so top them up whenever the app opens.
+  useEffect(() => {
+    Promise.all([getReminders(), getClasses(), getSettings()])
+      .then(([r, c, s]) => syncNotifications(r, c, s.class_digest_time, s.notify_classes))
+      .catch(() => {});
+  }, []);
 
   const picks = useMemo(() => heroPicks(lib, bal), [lib, bal]);
   const onNow = reading(lib).slice(picks.length ? 1 : 0, 13);
@@ -158,8 +165,8 @@ function Hero({ picks }: { picks: HeroPick[] }) {
 function Day({ classes, exam }: { classes: ClassRow[] | null; exam: string | null }) {
   const now = new Date();
   const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const on = (d: Date) => (classes ?? []).filter((c) => c.day === d.getDay()).sort((a, b) => a.starts.localeCompare(b.starts));
-  const tomorrow = new Date(now.getTime() + 86400e3);
+  const on = (d: Date) => classesOn(classes ?? [], d);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const later = on(now).filter((c) => (c.ends ?? c.starts) >= hm);
   const isTomorrow = !later.length && now.getHours() >= 15;
   const list = isTomorrow ? on(tomorrow) : on(now);
@@ -179,7 +186,7 @@ function Day({ classes, exam }: { classes: ClassRow[] | null; exam: string | nul
               <time>{c.starts}</time>
               <span>
                 <strong>{c.title}</strong>
-                {(c.venue || c.lecturer) && <span className="file-facts">{[c.venue, c.lecturer].filter(Boolean).join(', ')}</span>}
+                {(c.course || c.venue || c.lecturer) && <span className="file-facts">{[c.course, c.venue, c.lecturer].filter(Boolean).join(', ')}</span>}
               </span>
               {c.id === nextId && <em>{c.starts <= hm ? 'On now' : 'Next'}</em>}
             </li>

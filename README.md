@@ -14,7 +14,7 @@ Organises a clinical medicine student's notes and helps them read them: Android 
 - **Reads inside the app**: PDFs page by page (huge textbooks open in seconds), Word, PowerPoint, images. Old .ppt/.doc open in another app on the phone.
 - **Continue reading** row with page previews, like a TV app.
 - **Reading balance**: which rotations get your time and which you're leaving behind.
-- **Reading times** that ring on the phone, and a **timetable** (import from Word or PDF, then edit) with a note the evening before listing tomorrow's classes.
+- **Reading times** that ring on the phone, and a **timetable** (import a weekly grid, a master timetable or a dated lecture schedule from Word or PDF, then edit) with a note the evening before listing tomorrow's classes.
 
 ## Stack
 

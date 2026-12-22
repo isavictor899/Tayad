@@ -34,7 +34,7 @@ const load = (f: string) => {
   const b = readFileSync(`tests/fixtures/${f}`);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
-const short = (g: string[][][]) => classesFrom(g).map((c) => [c.day, c.starts, c.ends, c.title]);
+const short = ({ grids }: { grids: string[][][] }) => classesFrom(grids).map((c) => [c.day, c.starts, c.ends, c.title]);
 
 describe('the Year 4 timetable layout', () => {
   it('reads the Word file', async () => {
@@ -47,6 +47,8 @@ describe('the Year 4 timetable layout', () => {
 
   it('reads the PDF', async () => {
     expect(short(await gridsFromPdf(load('timetable.pdf')))).toEqual(WEEK);
+    // …and without the lines around its cells.
+    expect(short(await gridsFromPdf(load('timetable.pdf'), false))).toEqual(WEEK);
   });
 
   it('skips LUNCH merged down one tall cell', () => {
