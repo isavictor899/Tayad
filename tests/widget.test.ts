@@ -90,5 +90,11 @@ describe.runIf(hasJava)('what the phone picks', () => {
     expect(nudge(',2026-01-12')).toBe('1');
     expect(nudge('2026-01-19,')).toBe('1');
     expect(nudge('2026-01-14,2026-01-19')).toBe('-1');
+    // A week is a week from the morning on.
+    expect(pick('2026-01-20T06:00', '2026-01-13')[3]).toBe('0');
+  });
+
+  it('lists rotations never opened first, then the longest left', () => {
+    expect(pick('2026-01-20T18:00', '2026-01-19,2026-01-08,,2026-01-12')[4]).toBe('[2, 1, 3, 0]');
   });
 }, 60_000);

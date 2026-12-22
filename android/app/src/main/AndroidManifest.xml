@@ -49,6 +49,30 @@
                 android:resource="@xml/tayad_widget" />
         </receiver>
 
+        <!-- Square widget showing one thing, chosen when it's placed -->
+        <receiver
+            android:name=".TayadSquare"
+            android:exported="false"
+            android:label="@string/square_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tayad_square" />
+        </receiver>
+        <!-- Exported because some home screens open it themselves. -->
+        <activity
+            android:name=".SquareChoiceActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/WidgetChoice">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
