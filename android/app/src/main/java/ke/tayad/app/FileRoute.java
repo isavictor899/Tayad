@@ -12,21 +12,29 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Streams a file from a picked notes folder straight into the app's viewer:
- * https://localhost/_tayad_file_?u=<content uri>. Supports "Range" so a 300 MB textbook only sends
- * the pages being read. Only files inside folders the person picked are served, and only to the app itself.
+ * https://localhost/_tayad_file_?u=<content uri>. Add &from=<byte>&to=<byte> (to is not included) for
+ * one part, so a 300 MB textbook only sends the pages being read. The part is asked for in the address
+ * and not with a "Range" header on purpose: Android's WebView also applies that header itself, to the
+ * stream returned here, so the start would be skipped twice.
+ * Only files inside folders the person picked are served, and only to the app itself.
  */
 final class FileRoute {
     static final String PATH = "/_tayad_file_";
-    private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
     static WebResourceResponse serve(Context ctx, WebResourceRequest req) {
         String u = req.getUrl().getQueryParameter("u");
         if (u == null || !allowed(ctx, u)) return error(403, "Forbidden");
+        long from, to;
+        try {
+            from = number(req, "from", 0);
+            to = number(req, "to", Long.MAX_VALUE);
+        } catch (NumberFormatException e) {
+            return error(400, "Bad request");
+        }
+        if (from < 0 || to < from) return error(400, "Bad request");
         ParcelFileDescriptor pfd;
         try {
             pfd = ctx.getContentResolver().openFileDescriptor(Uri.parse(u), "r");
@@ -38,42 +46,20 @@ final class FileRoute {
         String mime = ctx.getContentResolver().getType(Uri.parse(u));
         if (mime == null) mime = "application/octet-stream";
 
-        long start = 0, end = size - 1;
-        boolean partial = false;
-        String range = header(req, "Range");
-        if (range != null && size > 0) {
-            Matcher m = RANGE.matcher(range.trim());
-            if (m.matches()) {
-                partial = true;
-                if (!m.group(1).isEmpty()) start = Long.parseLong(m.group(1));
-                if (!m.group(2).isEmpty()) end = Math.min(Long.parseLong(m.group(2)), size - 1);
-                if (m.group(1).isEmpty() && !m.group(2).isEmpty()) {
-                    start = Math.max(0, size - Long.parseLong(m.group(2)));
-                    end = size - 1;
-                }
-                if (start > end || start >= size) {
-                    closeQuietly(pfd);
-                    Map<String, String> h = baseHeaders();
-                    h.put("Content-Range", "bytes */" + size);
-                    return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0]));
-                }
-            }
-        }
-        long length = size < 0 ? -1 : end - start + 1;
+        long end = size >= 0 ? Math.min(to, size) : to;
+        long length = end == Long.MAX_VALUE ? -1 : Math.max(0, end - from);
         InputStream body;
         try {
             FileInputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd);
-            if (start > 0) in.getChannel().position(start);
+            if (from > 0) in.getChannel().position(from);
             body = length >= 0 ? new Bounded(in, length) : in;
         } catch (IOException e) {
             closeQuietly(pfd);
             return error(500, "Could not read");
         }
         Map<String, String> h = baseHeaders();
-        h.put("Accept-Ranges", "bytes");
-        if (length >= 0) h.put("Content-Length", String.valueOf(length));
-        if (partial) h.put("Content-Range", "bytes " + start + "-" + end + "/" + size);
-        return new WebResourceResponse(mime, null, partial ? 206 : 200, partial ? "Partial Content" : "OK", h, body);
+        if (size >= 0) h.put("Content-Length", String.valueOf(length));
+        return new WebResourceResponse(mime, null, 200, "OK", h, body);
     }
 
     /** Only files inside a folder the person picked (Android keeps that list for us). */
@@ -84,9 +70,9 @@ final class FileRoute {
         return false;
     }
 
-    private static String header(WebResourceRequest req, String name) {
-        for (Map.Entry<String, String> e : req.getRequestHeaders().entrySet()) if (e.getKey().equalsIgnoreCase(name)) return e.getValue();
-        return null;
+    private static long number(WebResourceRequest req, String name, long otherwise) {
+        String v = req.getUrl().getQueryParameter(name);
+        return v == null ? otherwise : Long.parseLong(v);
     }
 
     private static Map<String, String> baseHeaders() {
