@@ -10,7 +10,7 @@ export interface ZoomHandle {
 
 /** A spot in the file (part of a page, slide or picture) and where on the screen it should sit. */
 interface Anchor {
-  el: Element;
+  el: Element | Range;
   fx: number;
   fy: number;
   x: number;
@@ -18,6 +18,16 @@ interface Anchor {
 }
 
 const PARTS = '[data-page], .pptx-preview-slide-wrapper, section.docx, .image-view, .text-view';
+
+function letterAt(text: Element, x: number, y: number): Element | Range {
+  const range = document.caretRangeFromPoint?.(x, y);
+  const node = range?.startContainer;
+  if (!range || !(node instanceof Text) || !text.contains(node)) return text;
+  const from = Math.max(0, Math.min(range.startOffset, node.length - 1));
+  range.setStart(node, from);
+  range.setEnd(node, Math.min(from + 1, node.length));
+  return range.getBoundingClientRect().height ? range : text;
+}
 
 function anchorAt(inner: HTMLElement, x: number, y: number): Anchor {
   // Between two pages, or beside one: use the nearest page.
@@ -29,8 +39,10 @@ function anchorAt(inner: HTMLElement, x: number, y: number): Anchor {
     if (away < best) (best = away), (el = part);
     if (r.top > y) break;
   }
-  const r = el.getBoundingClientRect();
-  return { el, fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1), x, y };
+  // Text wraps differently at each size, so hold on to the words themselves.
+  const spot = el.matches('.text-view') ? letterAt(el, x, y) : el;
+  const r = spot.getBoundingClientRect();
+  return { el: spot, fx: (x - r.left) / (r.width || 1), fy: (y - r.top) / (r.height || 1), x, y };
 }
 
 const clamp = (z: number, min: number) => Math.min(MAX_ZOOM, Math.max(min, z));

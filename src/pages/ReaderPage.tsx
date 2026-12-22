@@ -32,6 +32,7 @@ export function ReaderPage() {
   const [pos, setPos] = useState({ page: saved?.position ?? 1, total: saved?.total ?? 0 });
   const [zoom, setZoom] = useState(1);
   const pane = useRef<ZoomHandle>(null);
+  useEffect(() => setZoom(1), [f?.id]);
   const [night, setNight] = useState(() => localStorage.getItem('tayad-night') === '1');
   const [jump, setJump] = useState<{ page: number; n: number } | undefined>();
   const [menu, setMenu] = useState(false);
@@ -200,9 +201,9 @@ export function ReaderPage() {
         </>
       }
       foot={
-        pos.total > 1 && viewer && !problem ? (
+        viewer && !problem ? (
           <>
-            <Scrubber at={pos.page} total={pos.total} unit={f.ext === 'docx' ? '%' : f.ext === 'pptx' ? 'Slide' : 'Page'} onGo={goTo} />
+            {pos.total > 1 && <Scrubber at={pos.page} total={pos.total} unit={f.ext === 'docx' ? '%' : f.ext === 'pptx' ? 'Slide' : 'Page'} onGo={goTo} />}
             <span className="zoom">
               <button className="icon-btn" aria-label="Smaller" disabled={zoom <= MIN_ZOOM} onClick={() => pane.current?.zoomTo(zoom - ZOOM_STEP)}>
                 <Icon name="zoomout" />

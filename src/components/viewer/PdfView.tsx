@@ -77,7 +77,7 @@ export function PdfView({ reader, fileId, startPage, zoom, onPage, onError, jump
       }
     };
 
-    const keep = zoom > 1.5 ? 2 : 6;
+    const keep = zoom > 1.5 ? 1 : 6;
     const slots = Array.from(host.current.querySelectorAll<HTMLElement>('[data-page]'));
     const io = new IntersectionObserver(
       (entries) => {
