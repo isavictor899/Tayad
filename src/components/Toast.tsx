@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 import { haptic } from '../lib/haptic';
 import { Icon } from './ui';
 
@@ -23,12 +23,77 @@ export function toast(text: string, opts: { undo?: () => unknown; bad?: boolean 
 }
 export const toastError = (e: unknown) => toast(e instanceof Error ? e.message : String(e), { bad: true });
 
+/** Follows the finger left, right or down. Let go far enough, or flick, and it leaves; otherwise it settles back. */
+function Swipeable({ className, onGone, children }: { className: string; onGone: () => void; children: ReactNode }) {
+  const drag = useRef<{ pointer: number; x: number; y: number; at: number; axis?: 'x' | 'y' } | null>(null);
+  const swiped = useRef(false);
+
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    if (!e.buttons) return void (drag.current = null); // a mouse let go outside the message
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.axis) {
+      if (Math.hypot(dx, dy) < 8) return; // still a tap, so Undo keeps working
+      d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      swiped.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const by = d.axis === 'x' ? dx : Math.max(0, dy);
+    e.currentTarget.style.transform = d.axis === 'x' ? `translateX(${by}px)` : `translateY(${by}px)`;
+    e.currentTarget.style.opacity = String(Math.max(0.3, 1 - Math.abs(by) / 300));
+  };
+
+  const release = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    drag.current = null;
+    if (!d.axis) return;
+    const el = e.currentTarget;
+    const by = d.axis === 'x' ? e.clientX - d.x : Math.max(0, e.clientY - d.y);
+    const far = Math.abs(by);
+    const flicked = far > 24 && far / (e.timeStamp - d.at) > 0.3; // px per ms
+    const leaves = e.type === 'pointerup' && (far > (d.axis === 'x' ? 90 : 48) || flicked);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const { transform, opacity } = el.style;
+    if (leaves) {
+      if (still) return onGone();
+      const to = d.axis === 'x' ? `translateX(${Math.sign(by) * innerWidth}px)` : `translateY(${by + 120}px)`;
+      el.animate([{ transform, opacity }, { transform: to, opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).onfinish = onGone;
+    } else {
+      el.style.transform = el.style.opacity = '';
+      if (!still) el.animate([{ transform, opacity }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    }
+  };
+
+  return (
+    <div
+      className={className}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        swiped.current = false;
+        drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+      }}
+      onPointerMove={move}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onClickCapture={(e) => {
+        // A swipe that starts on Undo must not press it.
+        if (swiped.current && e.detail) e.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ToastHost() {
   const list = useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => items);
   return (
     <div className="toasts" role="status" aria-live="polite">
       {list.map((t) => (
-        <div key={t.id} className={`toast ${t.bad ? 'bad' : ''}`}>
+        <Swipeable key={t.id} className={`toast ${t.bad ? 'bad' : ''}`} onGone={() => dismiss(t.id)}>
           <Icon name={t.bad ? 'warning' : 'done'} filled size={22} />
           <span>{t.text}</span>
           {t.undo && (
@@ -45,7 +110,7 @@ export function ToastHost() {
               Undo
             </button>
           )}
-        </div>
+        </Swipeable>
       ))}
     </div>
   );
