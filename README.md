@@ -11,7 +11,7 @@ Organises a clinical medicine student's notes and helps them read them: Android 
   - Videos, screenshots and personal files are kept out of sight; anything unclear goes to **To sort**.
   Sorting uses folder names, file names and, for vague names, the first page. No AI needed. Your files are never moved, changed or uploaded.
 - **Same file, many places = one file.** Files are recognised by their contents, so duplicates count once and a book on both laptop and phone shares one reading position.
-- **Reads inside the app**: PDFs page by page (huge textbooks open in seconds), Word, PowerPoint, images. Old .ppt/.doc open in another app on the phone.
+- **Reads inside the app**: PDFs page by page (huge textbooks open in seconds), Word, PowerPoint, images. Pinch, double tap or use + and − to zoom any of them. Old .ppt/.doc open in another app on the phone.
 - **Continue reading** row with page previews, like a TV app.
 - **Reading balance**: which rotations get your time and which you're leaving behind.
 - **Reading times** that ring on the phone, and a **timetable** (import a weekly grid, a master timetable or a dated lecture schedule from Word or PDF, then edit) with a note the evening before listing tomorrow's classes.
