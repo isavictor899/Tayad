@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteClass, deleteReminder, getClasses, getReminders, getSettings, saveClass, saveReminder, saveSettings, saveTimetable, type Settings } from '../lib/api';
 import { isApp } from '../lib/native';
+import { sendWidgetClasses } from '../lib/widget';
 import { askForNotifications, notificationsAllowed, syncNotifications, type ClassRow, type Reminder } from '../lib/notify';
 import { DAY_NAMES, readTimetable, todayIso, type Timetable } from '../lib/timetable';
 import { unitLabel } from '../lib/units';
@@ -25,6 +26,7 @@ export function SchedulePage() {
       setReminders(r);
       setClasses(c);
       setSettings(s);
+      sendWidgetClasses(c);
       setAllowed(await notificationsAllowed());
       await syncNotifications(r, c, s.class_digest_time, s.notify_classes);
     } catch (e) {

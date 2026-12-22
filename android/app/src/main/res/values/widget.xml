@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as the light theme in styles.css; values-night has the dark one. -->
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_text">#0C0D0F</color>
+    <color name="widget_muted">#5D626B</color>
+
+    <dimen name="widget_radius">22dp</dimen>
+    <dimen name="widget_inner_radius">14dp</dimen>
+
+    <style name="WidgetSmall">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

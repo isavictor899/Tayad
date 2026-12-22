@@ -9,6 +9,7 @@ import { readingLog } from '../lib/library';
 import { syncNotifications, type ClassRow } from '../lib/notify';
 import { heroPicks, justAdded, queued, reading, share, type HeroPick } from '../lib/pick';
 import { ROTATIONS, rotationOf } from '../lib/units';
+import { sendWidgetClasses } from '../lib/widget';
 import { CoverArt } from '../components/CoverArt';
 import { Lane, rotOf, TvCard } from '../components/Files';
 import { RotationPoster } from '../components/RotationPoster';
@@ -53,7 +54,10 @@ export function HomePage() {
   // Evening notes for dated lectures are set four weeks ahead, so top them up whenever the app opens.
   useEffect(() => {
     Promise.all([getReminders(), getClasses(), getSettings()])
-      .then(([r, c, s]) => syncNotifications(r, c, s.class_digest_time, s.notify_classes))
+      .then(([r, c, s]) => {
+        sendWidgetClasses(c);
+        return syncNotifications(r, c, s.class_digest_time, s.notify_classes);
+      })
       .catch(() => {});
   }, []);
 

@@ -67,7 +67,19 @@ public class TayadFilesPlugin extends Plugin {
 
     @PluginMethod
     public void authRemove(PluginCall call) {
-        auth().edit().remove(call.getString("key", "")).commit();
+        String key = call.getString("key", "");
+        auth().edit().remove(key).commit();
+        // Signed out: your classes and files leave the home screen too.
+        if (key.endsWith("-auth-token")) TayadWidget.clear(getContext());
+        call.resolve();
+    }
+
+    // ---- home screen widget ----
+
+    /** Saves one part of what the widget shows, { part, value }, and redraws it. */
+    @PluginMethod
+    public void widgetSet(PluginCall call) {
+        TayadWidget.save(getContext(), call.getString("part", ""), call.getString("value", ""));
         call.resolve();
     }
 

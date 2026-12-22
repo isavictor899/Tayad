@@ -23,6 +23,8 @@ interface TayadFilesPlugin {
   configure(o: { url: string; key: string; storageKey: string; deviceId: string }): Promise<void>;
   syncNow(): Promise<void>;
   syncStatus(): Promise<NativeSyncStatus>;
+  /** Saves what the home screen widget shows (see lib/widget.ts) and redraws it. */
+  widgetSet(o: { part: 'classes' | 'reading'; value: string }): Promise<void>;
   localIndex(): Promise<{ files: { uri: string; fp: string; path: string; size: number }[] }>;
 }
 export interface NativeSyncStatus {
