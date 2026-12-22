@@ -10,6 +10,8 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false,
   },
   plugins: {
+    // The app's figure in the status bar, in place of the plugin's "i" in a circle.
+    LocalNotifications: { smallIcon: 'ic_stat_tayad' },
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
   },
 };
