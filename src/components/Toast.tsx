@@ -25,13 +25,13 @@ export const toastError = (e: unknown) => toast(e instanceof Error ? e.message :
 
 /** Follows the finger left, right or down. Let go far enough, or flick, and it leaves; otherwise it settles back. */
 function Swipeable({ className, onGone, children }: { className: string; onGone: () => void; children: ReactNode }) {
-  const drag = useRef<{ pointer: number; x: number; y: number; at: number; axis?: 'x' | 'y' } | null>(null);
+  const drag = useRef<{ pointer: number; x: number; y: number; axis?: 'x' | 'y'; trail: { by: number; at: number }[] } | null>(null);
   const swiped = useRef(false);
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (d?.pointer !== e.pointerId) return;
-    if (!e.buttons) return void (drag.current = null); // a mouse let go outside the message
+    if (!e.buttons) return release(e); // a mouse let go outside the message
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.axis) {
@@ -41,6 +41,7 @@ function Swipeable({ className, onGone, children }: { className: string; onGone:
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     const by = d.axis === 'x' ? dx : Math.max(0, dy);
+    d.trail = [...d.trail.filter((p) => e.timeStamp - p.at < 100), { by, at: e.timeStamp }];
     e.currentTarget.style.transform = d.axis === 'x' ? `translateX(${by}px)` : `translateY(${by}px)`;
     e.currentTarget.style.opacity = String(Math.max(0.3, 1 - Math.abs(by) / 300));
   };
@@ -53,7 +54,10 @@ function Swipeable({ className, onGone, children }: { className: string; onGone:
     const el = e.currentTarget;
     const by = d.axis === 'x' ? e.clientX - d.x : Math.max(0, e.clientY - d.y);
     const far = Math.abs(by);
-    const flicked = far > 24 && far / (e.timeStamp - d.at) > 0.3; // px per ms
+    // Speed over the last moments only, so a slow drag can still end in a flick. A flick back cancels.
+    const from = d.trail.find((p) => e.timeStamp - p.at < 100);
+    const speed = from ? ((by - from.by) * Math.sign(by)) / Math.max(1, e.timeStamp - from.at) : 0; // px per ms
+    const flicked = far > 24 && speed > 0.3;
     const leaves = e.type === 'pointerup' && (far > (d.axis === 'x' ? 90 : 48) || flicked);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const { transform, opacity } = el.style;
@@ -73,7 +77,7 @@ function Swipeable({ className, onGone, children }: { className: string; onGone:
       onPointerDown={(e) => {
         if (!e.isPrimary || e.button !== 0) return;
         swiped.current = false;
-        drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+        drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, trail: [{ by: 0, at: e.timeStamp }] };
       }}
       onPointerMove={move}
       onPointerUp={release}
