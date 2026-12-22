@@ -58,6 +58,12 @@ final class NotesIndex {
         return out;
     }
 
+    private static long openedSize(Context ctx, Uri uri) throws IOException {
+        try (ParcelFileDescriptor pfd = ctx.getContentResolver().openFileDescriptor(uri, "r")) {
+            return pfd == null ? 0 : pfd.getStatSize();
+        }
+    }
+
     /** A file added by itself, or null if it's gone or can't be read just now. */
     static Entry picked(Context ctx, Uri uri) {
         try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
@@ -68,7 +74,7 @@ final class NotesIndex {
             Entry e = new Entry();
             e.uri = e.folderUri = uri.toString();
             e.name = name < 0 || c.isNull(name) ? null : c.getString(name);
-            e.size = size < 0 || c.isNull(size) ? 0 : c.getLong(size);
+            e.size = size < 0 || c.isNull(size) ? openedSize(ctx, uri) : c.getLong(size);
             e.modified = modified < 0 || c.isNull(modified) ? 0 : c.getLong(modified);
             e.path = "Added files/" + e.name;
             e.picked = true;

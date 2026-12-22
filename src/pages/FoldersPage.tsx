@@ -24,7 +24,7 @@ export function FoldersPage() {
     try {
       await addFolder();
       await refresh();
-      await lib.rescan();
+      await lib.rescan(true);
     } catch (e) {
       if (!(e instanceof Error && /abort|cancel/i.test(e.message + e.name))) setError(e);
     }
@@ -32,7 +32,7 @@ export function FoldersPage() {
   const allow = async (f: Folder) => {
     if (await allowWebFolder(f.id)) {
       await refresh();
-      await lib.rescan();
+      await lib.rescan(true);
     }
   };
   const forget = async (f: Folder) => {
@@ -40,7 +40,7 @@ export function FoldersPage() {
     if (!confirm(ask)) return;
     await forgetFolder(f);
     await refresh();
-    await lib.rescan();
+    await lib.rescan(true);
   };
   const wholeStorage = async () => {
     setError(null);
@@ -48,7 +48,7 @@ export function FoldersPage() {
       const { on } = await TayadFiles.openStorage();
       if (!on) return setError('Tayad can\'t read your phone storage yet. Tap the button again and turn on “Allow access to manage all files”.');
       await refresh();
-      await lib.rescan();
+      await lib.rescan(true);
     } catch (e) {
       setError(e);
     }
@@ -57,7 +57,7 @@ export function FoldersPage() {
     if (!files?.length) return;
     addSessionFolder(files);
     await refresh();
-    await lib.rescan();
+    await lib.rescan(true);
   };
 
   const places = folders.filter((f) => f.kind !== 'file');

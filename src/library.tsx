@@ -35,7 +35,8 @@ export interface LibraryState {
   lastScan: ScanResult | null;
   hasFolders: boolean | null;
   reload: () => Promise<void>;
-  rescan: () => Promise<void>;
+  /** Looks for new files. With `fresh`, starts over once a look that's already under way is done. */
+  rescan: (fresh?: boolean) => Promise<void>;
   /** Phone: pick single files, wait until they're in the library, and put them in `unit` if given. */
   addFiles: (unit?: string) => Promise<AddedFiles>;
   /** Read 3 pages of everything in To sort again. */
@@ -123,8 +124,9 @@ export function LibraryProvider({ userId, children }: { userId: string; children
     scanningRef.current = true;
     try {
       const folders = await listFolders();
-      setHasFolders(folders.length > 0);
-      if (!folders.some((f) => !f.needsPermission)) return;
+      setHasFolders(folders.some((f) => f.kind !== 'file'));
+      // On the phone, one more run after the last folder goes, so its files stop showing as here.
+      if (!folders.some((f) => !f.needsPermission) && !(isApp && localIndex.size)) return;
       if (isApp) {
         // The phone sorts in the background (it keeps going if the app is closed); here we just watch it.
         await loadNativeIndex().catch(() => {});
@@ -166,7 +168,8 @@ export function LibraryProvider({ userId, children }: { userId: string; children
 
   /** The look that's under way, if any. */
   const flight = useRef<Promise<void> | null>(null);
-  const rescan = useCallback(async () => {
+  const rescan = useCallback(async (fresh = false) => {
+    while (fresh && flight.current) await flight.current;
     if (flight.current) return;
     flight.current = scanOnce().finally(() => (flight.current = null));
     await flight.current;
@@ -200,9 +203,9 @@ export function LibraryProvider({ userId, children }: { userId: string; children
   const addFiles = useCallback(
     async (unit?: string): Promise<AddedFiles> => {
       const { files: picked, failed, full } = await TayadFiles.pickFiles();
-      // Coming back from the picker starts a look by itself; go again only if that one missed them.
-      while (flight.current) await flight.current;
-      if (picked.some((u) => !nativeFiles.has(u))) await rescan();
+      // Twice at most: the first can end up watching a background run that began before the pick.
+      if (picked.length) await rescan(true);
+      if (picked.some((u) => !nativeFiles.has(u))) await rescan(true);
       const byFp = new Map(filesRef.current.map((f) => [f.fingerprint, f]));
       const got = new Map(picked.flatMap((u) => byFp.get(nativeFiles.get(u) ?? '') ?? []).map((f) => [f.id, f]));
       for (const f of got.values()) {

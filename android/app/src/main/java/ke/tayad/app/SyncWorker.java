@@ -86,7 +86,7 @@ public class SyncWorker extends Worker {
             st.finish(null, counts[0], counts[1], counts[2]);
             return Result.success();
         } catch (Stopped s) {
-            st.finish("Paused by Android; it will carry on shortly.", 0, 0, 0);
+            st.finish("Paused; it will carry on shortly.", 0, 0, 0);
             return Result.retry();
         } catch (Exception e) {
             st.finish(e.getMessage() == null ? e.toString() : e.getMessage(), 0, 0, 0);
@@ -97,15 +97,20 @@ public class SyncWorker extends Worker {
         }
     }
 
+    /** This run is reading the whole storage. */
+    private boolean storage;
+
     private void checkStopped() throws Stopped {
-        if (isStopped()) throw new Stopped();
+        // Phone storage turned off half-way: drop what was found there and start over without it.
+        if (isStopped() || (storage && !PhoneStorage.on(getApplicationContext()))) throw new Stopped();
     }
 
     private int[] run(Context ctx, Cloud cloud, SyncStatus st) throws Exception {
         List<Uri> folders = NotesIndex.folders(ctx);
         List<Uri> picked = NotesIndex.pickedFiles(ctx);
-        boolean storage = PhoneStorage.on(ctx);
-        if (folders.isEmpty() && picked.isEmpty() && !storage) return new int[] { 0, 0, 0 };
+        storage = PhoneStorage.on(ctx);
+        // Nothing to read. After the last folder is removed, one more run forgets the files that were in it.
+        if (folders.isEmpty() && picked.isEmpty() && !storage && NotesIndex.loadCache(ctx).length() == 0) return new int[] { 0, 0, 0 };
         showProgress(ctx, "Looking through your notes…", 0, 0);
 
         // 1. Every file in every folder.
@@ -122,8 +127,9 @@ public class SyncWorker extends Worker {
             if (e != null) entries.add(e);
         }
         if (storage) {
-            List<NotesIndex.Entry> got = PhoneStorage.list(ctx, NotesIndex.MAX_FILES, (name, n) -> st.progress("listing", entries.size() + n, 0, name));
-            if (got.isEmpty()) allListed = false;
+            List<NotesIndex.Entry> got = new ArrayList<>();
+            boolean complete = PhoneStorage.list(ctx, NotesIndex.MAX_FILES, got, (name, n) -> st.progress("listing", entries.size() + n, 0, name));
+            if (got.isEmpty() || !complete) allListed = false;
             entries.addAll(got);
             checkStopped();
         }
@@ -310,7 +316,9 @@ public class SyncWorker extends Worker {
         for (String fp : fps) {
             String id = idByFp.get(fp);
             if (id == null) continue;
-            for (NotesIndex.Entry e : byFp.get(fp)) rows.put(new JSONObject().put("file_id", id).put("device_id", cloud.deviceId).put("path", e.path).put("seen_at", now));
+            // The same file picked twice has one path: Postgres refuses a row that comes twice in one go.
+            Set<String> paths = new HashSet<>();
+            for (NotesIndex.Entry e : byFp.get(fp)) if (paths.add(e.path)) rows.put(new JSONObject().put("file_id", id).put("device_id", cloud.deviceId).put("path", e.path).put("seen_at", now));
         }
         if (rows.length() > 0) cloud.post("tayad_file_copies?on_conflict=file_id,device_id,path", rows.toString(), "resolution=merge-duplicates,return=minimal");
     }

@@ -224,28 +224,35 @@ public class TayadFilesPlugin extends Plugin {
             call.reject("cancelled", "CANCELLED");
             return;
         }
-        ContentResolver cr = getContext().getContentResolver();
-        JSArray files = new JSArray();
-        int failed = 0;
-        boolean full = false;
-        for (Uri uri : chosen) {
-            if (cr.getPersistedUriPermissions().size() >= MAX_PICKED) {
-                full = true;
-                break;
+        execute(() -> {
+            ContentResolver cr = getContext().getContentResolver();
+            JSArray files = new JSArray();
+            int failed = 0;
+            boolean full = false;
+            for (Uri uri : chosen) {
+                if (cr.getPersistedUriPermissions().size() >= MAX_PICKED) {
+                    full = true;
+                    break;
+                }
+                try {
+                    cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    failed++; // an app that only lends its files once
+                    continue;
+                }
+                if (NotesIndex.picked(getContext(), uri) != null) files.put(uri.toString());
+                else {
+                    cr.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    failed++; // can't be read, or won't say how big it is
+                }
             }
-            try {
-                cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                files.put(uri.toString());
-            } catch (SecurityException e) {
-                failed++; // an app that only lends its files once
-            }
-        }
-        JSObject ret = new JSObject();
-        ret.put("files", files);
-        ret.put("failed", failed);
-        ret.put("full", full);
-        if (Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
-        call.resolve(ret);
+            JSObject ret = new JSObject();
+            ret.put("files", files);
+            ret.put("failed", failed);
+            ret.put("full", full);
+            if (Cloud.from(getContext()) != null) SyncWorker.runNow(getContext());
+            call.resolve(ret);
+        });
     }
 
     // ---- the phone's whole storage ----

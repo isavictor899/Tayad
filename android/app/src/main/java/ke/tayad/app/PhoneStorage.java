@@ -6,8 +6,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
-import android.os.storage.StorageManager;
-import android.os.storage.StorageVolume;
 import android.webkit.MimeTypeMap;
 import java.io.File;
 import java.io.IOException;
@@ -49,17 +47,19 @@ final class PhoneStorage {
     private static List<File> roots(Context ctx) {
         List<File> out = new ArrayList<>();
         out.add(Environment.getExternalStorageDirectory());
-        if (Build.VERSION.SDK_INT >= 30) {
-            for (StorageVolume v : ctx.getSystemService(StorageManager.class).getStorageVolumes()) {
-                File dir = v.getDirectory();
-                if (dir != null && !v.isPrimary()) out.add(dir);
-            }
+        // Android names a folder for Tayad on each one, like /storage/1234-ABCD/Android/data/…: the card is what comes before.
+        for (File own : ctx.getExternalFilesDirs(null)) {
+            int at = own == null ? -1 : own.getPath().indexOf("/Android/data/");
+            if (at <= 0) continue;
+            File root = new File(own.getPath().substring(0, at));
+            if (!out.contains(root)) out.add(root);
         }
         return out;
     }
 
-    static List<NotesIndex.Entry> list(Context ctx, int max, NotesIndex.Progress progress) {
-        List<NotesIndex.Entry> out = new ArrayList<>();
+    /** Adds every document to `out`. False if some may be missing: storage that wouldn't open, or more than `max`. */
+    static boolean list(Context ctx, int max, List<NotesIndex.Entry> out, NotesIndex.Progress progress) {
+        boolean complete = true;
         List<File> roots = roots(ctx);
         for (int r = 0; r < roots.size(); r++) {
             ArrayDeque<Object[]> queue = new ArrayDeque<>(); // { folder, path shown in Tayad, levels down }
@@ -67,8 +67,11 @@ final class PhoneStorage {
             while (!queue.isEmpty() && out.size() < max) {
                 Object[] at = queue.poll();
                 File[] inside = ((File) at[0]).listFiles();
-                if (inside == null) continue; // Android keeps this one closed
                 int level = (Integer) at[2];
+                if (inside == null) {
+                    if (level == 0) complete = false;
+                    continue; // a folder Android keeps closed
+                }
                 for (File f : inside) {
                     String name = f.getName();
                     if (name.startsWith(".")) continue;
@@ -93,7 +96,7 @@ final class PhoneStorage {
             }
         }
         if (progress != null) progress.listed(NAME, out.size());
-        return out;
+        return complete && out.size() < max;
     }
 
     /** The document a file: address points to, or null when it isn't one Tayad may show. */
