@@ -6,4 +6,14 @@
     <string name="custom_url_scheme">ke.tayad.app</string>
     <string name="widget_name">Next class and reading</string>
     <string name="widget_about">Your next class, the file you were reading, and a nudge when a rotation is left behind.</string>
+    <string name="square_name">One thing, your choice</string>
+    <string name="square_about">A square with your next class, the file you were reading, or how long since you read each rotation. You choose when you add it.</string>
+    <string name="widget_last_read">Last read</string>
+    <string name="choice_title">What should this widget show?</string>
+    <string name="choice_class">Next class</string>
+    <string name="choice_class_about">Time, topic and place</string>
+    <string name="choice_reading">Keep reading</string>
+    <string name="choice_reading_about">Your last file, one tap from your page</string>
+    <string name="choice_balance">Reading balance</string>
+    <string name="choice_balance_about">Days since you read each rotation</string>
 </resources>

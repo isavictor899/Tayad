@@ -16,6 +16,6 @@ public class WidgetCli {
             if (s != null) list.add(s);
         }
         WidgetPick.Slot s = WidgetPick.next(list, now);
-        System.out.println((s == null ? "none" : s.title) + "\t" + (s != null && s.onAt(now)) + "\t" + WidgetPick.nextChange(s, now) + "\t" + WidgetPick.nudge(Arrays.asList(a[1].split(",", -1)), now));
+        System.out.println((s == null ? "none" : s.title) + "\t" + (s != null && s.onAt(now)) + "\t" + WidgetPick.nextChange(s, now) + "\t" + WidgetPick.nudge(Arrays.asList(a[1].split(",", -1)), now) + "\t" + WidgetPick.longestFirst(Arrays.asList(a[1].split(",", -1)), now));
     }
 }

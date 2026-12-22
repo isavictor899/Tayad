@@ -16,7 +16,7 @@ Organises a clinical medicine student's notes and helps them read them: Android 
 - **Continue reading** row with page previews, like a TV app.
 - **Reading balance**: which rotations get your time and which you're leaving behind.
 - **Reading times** that ring on the phone, and a **timetable** (import a weekly grid, a master timetable or a dated lecture schedule from Word or PDF, then edit) with a note the evening before listing tomorrow's classes.
-- **Home screen widget** (Android): your next class, the file you were reading (tap to carry on), and a nudge when a rotation has been left for a week.
+- **Home screen widget** (Android): your next class, the file you were reading (tap to carry on), and a nudge when a rotation has been left for a week. There's also a square one that shows the one thing you choose: next class, keep reading, or days since you read each rotation.
 
 ## Stack
 

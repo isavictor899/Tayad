@@ -24,4 +24,18 @@
         <item name="android:maxLines">2</item>
         <item name="android:textSize">15sp</item>
     </style>
+    <style name="WidgetRow">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="WidgetChoice" parent="Theme.AppCompat.DayNight.Dialog">
+        <item name="android:windowBackground">@drawable/widget_background</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowMinWidthMinor">86%</item>
+        <item name="android:windowMinWidthMajor">50%</item>
+    </style>
 </resources>

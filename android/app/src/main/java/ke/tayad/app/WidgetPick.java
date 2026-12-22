@@ -1,10 +1,11 @@
 package ke.tayad.app;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Which class and which nudge the widget shows at a given moment. Plain Java, so the tests can run it. */
@@ -59,10 +60,13 @@ final class WidgetPick {
         return edge.isBefore(at) ? edge : at;
     }
 
-    /** Whole days since a rotation was read, counted the way Home counts them, or -1 if it never was. */
+    /** Days without reading before a rotation counts as left behind. */
+    static final int LEFT_BEHIND = 7;
+
+    /** Calendar days since a rotation was read (yesterday is 1), or -1 if it never was. */
     static long daysSince(String last, LocalDateTime now) {
         try {
-            return Math.max(0, Duration.between(LocalDate.parse(last).atTime(12, 0), now).toDays());
+            return Math.max(0, ChronoUnit.DAYS.between(LocalDate.parse(last), now.toLocalDate()));
         } catch (DateTimeParseException never) {
             return -1;
         }
@@ -72,7 +76,7 @@ final class WidgetPick {
     static int nudge(List<String> lastRead, LocalDateTime now) {
         int longest = -1;
         int never = -1;
-        long most = 6;
+        long most = LEFT_BEHIND - 1;
         for (int i = 0; i < lastRead.size(); i++) {
             long days = daysSince(lastRead.get(i), now);
             if (days < 0) {
@@ -83,6 +87,19 @@ final class WidgetPick {
             }
         }
         return longest >= 0 ? longest : never;
+    }
+
+    /** Which rotations to list, by position: never opened first, then longest left, down to read today. */
+    static List<Integer> longestFirst(List<String> lastRead, LocalDateTime now) {
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < lastRead.size(); i++) order.add(i);
+        order.sort((a, b) -> Long.compare(rank(lastRead.get(b), now), rank(lastRead.get(a), now)));
+        return order;
+    }
+
+    private static long rank(String last, LocalDateTime now) {
+        long days = daysSince(last, now);
+        return days < 0 ? Long.MAX_VALUE : days;
     }
 
     private WidgetPick() {}

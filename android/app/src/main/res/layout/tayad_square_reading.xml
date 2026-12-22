@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background">
+
+    <ImageView
+        android:id="@+id/widget_read_tile"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_square" />
+
+    <LinearLayout
+        android:id="@+id/widget_read"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/widget_read_label"
+            style="@style/WidgetSmall" />
+
+        <TextView
+            android:id="@+id/widget_read_title"
+            style="@style/WidgetTitle"
+            android:layout_marginTop="2dp" />
+
+        <TextView
+            android:id="@+id/widget_read_where"
+            style="@style/WidgetSmall"
+            android:layout_marginTop="2dp" />
+
+        <ProgressBar
+            android:id="@+id/widget_read_bar"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="8dp"
+            android:importantForAccessibility="no"
+            android:progressDrawable="@drawable/widget_bar" />
+    </LinearLayout>
+</FrameLayout>
