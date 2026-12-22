@@ -270,7 +270,8 @@ public class TayadFilesPlugin extends Plugin {
     @PluginMethod
     public void read(PluginCall call) {
         String uriStr = call.getString("uri");
-        long offset = call.getLong("offset", 0L);
+        // Not call.getLong: it ignores numbers small enough to arrive as an Integer and would always give 0.
+        long offset = call.getData().optLong("offset", 0L);
         int length = Math.min(call.getInt("length", MAX_CHUNK), MAX_CHUNK);
         if (uriStr == null) {
             call.reject("uri missing");

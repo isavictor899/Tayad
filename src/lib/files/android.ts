@@ -61,8 +61,12 @@ export async function listAndroidFiles(folderId: string, folderName: string): Pr
 const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const CHUNK = 4 * 1024 * 1024;
 
-/** The app's own address for a file: Android streams it from the folder, no copying (see FileRoute.java). */
-export const fileUrl = (uri: string) => `/_tayad_file_?u=${encodeURIComponent(uri)}`;
+/**
+ * The app's own address for a file, or for its bytes [start, end): Android streams it from the folder,
+ * no copying. Never use a Range header here: WebView would skip to the start twice (see FileRoute.java).
+ */
+export const fileUrl = (uri: string, start?: number, end?: number) =>
+  `/_tayad_file_?u=${encodeURIComponent(uri)}` + (start === undefined ? '' : `&from=${start}&to=${end}`);
 
 async function readViaPlugin(uri: string, start: number, end: number) {
   const parts: Uint8Array[] = [];
@@ -90,11 +94,14 @@ export async function androidReader(uri: string, knownSize?: number): Promise<Fi
     if (end <= start) return new Uint8Array(0);
     if (streamOk !== false) {
       try {
-        const res = await fetch(fileUrl(uri), { headers: { Range: `bytes=${start}-${end - 1}` } });
-        if (res.status === 206 || (res.status === 200 && start === 0)) {
-          streamOk = true;
+        const res = await fetch(fileUrl(uri, start, end));
+        if (res.ok) {
           const buf = new Uint8Array(await res.arrayBuffer());
-          return res.status === 200 ? buf.subarray(0, end - start) : buf;
+          // Anything but the exact part asked for would scramble the file: read it the other way instead.
+          if (buf.length === end - start) {
+            streamOk = true;
+            return buf;
+          }
         }
         if (streamOk === null) streamOk = false;
       } catch {
